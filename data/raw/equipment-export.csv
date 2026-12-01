@@ -1,0 +1,11 @@
+ID,Utstyr,Lokasjon,Ansvarlig,Status
+1001,Laptop,Oslo,Erik,Active
+1002,Monitor,Bergen,Anna,active
+1003,Printer,Trondheim,,Available
+1003,Laptop,Oslo,Thomas,Active
+1005,,Bergen,Maria,Active
+1006,Keyboard,Oslo,,available
+1007,Server,Trondheim,IT,Unknown
+1008,Laptop,Bergen,Anna,Retired
+-1009,Monitor,Oslo,Erik,Active
+1010,Router,Trondheim,IT,Active
