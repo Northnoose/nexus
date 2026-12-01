@@ -31,6 +31,15 @@ python manage.py runserver
 
 Åpne deretter <http://127.0.0.1:8000/>.
 
+Demodataene har én bruker per rolle. Alle har passordet `nexus-demo`, som bare er et utviklingspassord.
+
+| Brukernavn | Navn | Rolle | Avdeling |
+|---|---|---|---|
+| `erik` | Erik Hansen | Ansatt | Salg |
+| `anna` | Anna Berg | Avdelingsleder | Salg |
+| `thomas` | Thomas Nilsen | IT | IT |
+| `maria` | Maria Johansen | Ledelse | Økonomi |
+
 `import_legacy` leser [data/raw/equipment-export.csv](data/raw/equipment-export.csv) og skriver resultatet til `data/clean/`. Se [data/README.md](data/README.md).
 
 ## Arbeidsprosess

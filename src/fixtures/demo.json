@@ -1,1 +1,93 @@
-[]
+[
+  {"model": "accounts.location", "pk": 1, "fields": {"name": "Oslo"}},
+  {"model": "accounts.location", "pk": 2, "fields": {"name": "Bergen"}},
+  {"model": "accounts.location", "pk": 3, "fields": {"name": "Trondheim"}},
+  {"model": "accounts.department", "pk": 1, "fields": {"name": "IT"}},
+  {"model": "accounts.department", "pk": 2, "fields": {"name": "Økonomi"}},
+  {"model": "accounts.department", "pk": 3, "fields": {"name": "Salg"}},
+  {"model": "accounts.department", "pk": 4, "fields": {"name": "Drift"}},
+  {
+    "model": "accounts.user",
+    "pk": 1,
+    "fields": {
+      "username": "erik",
+      "first_name": "Erik",
+      "last_name": "Hansen",
+      "email": "erik@nexus.example",
+      "password": "pbkdf2_sha256$1000000$nexusdemosalt0001$C1iwXFFUnYWINsbMEPYx9pQ2MEMKEMyco6VaMZ8xrqU=",
+      "is_active": true,
+      "is_staff": false,
+      "is_superuser": false,
+      "date_joined": "2026-01-05T08:00:00Z",
+      "department": 3,
+      "location": 1,
+      "job_title": "Selger",
+      "end_date": null,
+      "groups": [["Ansatt"]],
+      "user_permissions": []
+    }
+  },
+  {
+    "model": "accounts.user",
+    "pk": 2,
+    "fields": {
+      "username": "anna",
+      "first_name": "Anna",
+      "last_name": "Berg",
+      "email": "anna@nexus.example",
+      "password": "pbkdf2_sha256$1000000$nexusdemosalt0001$C1iwXFFUnYWINsbMEPYx9pQ2MEMKEMyco6VaMZ8xrqU=",
+      "is_active": true,
+      "is_staff": false,
+      "is_superuser": false,
+      "date_joined": "2026-01-05T08:00:00Z",
+      "department": 3,
+      "location": 2,
+      "job_title": "Salgssjef",
+      "end_date": null,
+      "groups": [["Ansatt"], ["Avdelingsleder"]],
+      "user_permissions": []
+    }
+  },
+  {
+    "model": "accounts.user",
+    "pk": 3,
+    "fields": {
+      "username": "thomas",
+      "first_name": "Thomas",
+      "last_name": "Nilsen",
+      "email": "thomas@nexus.example",
+      "password": "pbkdf2_sha256$1000000$nexusdemosalt0001$C1iwXFFUnYWINsbMEPYx9pQ2MEMKEMyco6VaMZ8xrqU=",
+      "is_active": true,
+      "is_staff": false,
+      "is_superuser": false,
+      "date_joined": "2026-01-05T08:00:00Z",
+      "department": 1,
+      "location": 3,
+      "job_title": "IT-konsulent",
+      "end_date": null,
+      "groups": [["Ansatt"], ["IT"]],
+      "user_permissions": []
+    }
+  },
+  {
+    "model": "accounts.user",
+    "pk": 4,
+    "fields": {
+      "username": "maria",
+      "first_name": "Maria",
+      "last_name": "Johansen",
+      "email": "maria@nexus.example",
+      "password": "pbkdf2_sha256$1000000$nexusdemosalt0001$C1iwXFFUnYWINsbMEPYx9pQ2MEMKEMyco6VaMZ8xrqU=",
+      "is_active": true,
+      "is_staff": false,
+      "is_superuser": false,
+      "date_joined": "2026-01-05T08:00:00Z",
+      "department": 2,
+      "location": 1,
+      "job_title": "Økonomiansvarlig",
+      "end_date": null,
+      "groups": [["Ansatt"], ["Ledelse"]],
+      "user_permissions": []
+    }
+  }
+]

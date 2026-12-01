@@ -1,0 +1,75 @@
+"""Roles and access: who reaches the admin, who is sent to login, and which roles every database has."""
+from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
+from django.test import TestCase
+
+from accounts.models import Department, Location
+
+User = get_user_model()
+
+
+def make_user(username, *roles, **fields):
+    """Create a user and add the named roles on top of Ansatt."""
+    user = User.objects.create_user(username=username, password="x", **fields)
+    user.groups.add(*Group.objects.filter(name__in=roles))
+    return user
+
+
+class RoleTests(TestCase):
+    def test_the_four_roles_exist_after_migrate(self):
+        self.assertEqual(
+            set(Group.objects.values_list("name", flat=True)),
+            {"Ansatt", "Avdelingsleder", "IT", "Ledelse"},
+        )
+
+    def test_every_new_user_is_member_of_ansatt(self):
+        user = make_user("kari", "IT")
+        self.assertEqual(set(user.groups.values_list("name", flat=True)), {"Ansatt", "IT"})
+
+    def test_user_has_department_location_job_title_and_end_date(self):
+        user = make_user(
+            "ola",
+            department=Department.objects.create(name="Salg"),
+            location=Location.objects.create(name="Bergen"),
+            job_title="Selger",
+            end_date="2026-12-31",
+        )
+        user.refresh_from_db()
+        self.assertEqual(
+            (user.department.name, user.location.name, user.job_title, str(user.end_date)),
+            ("Salg", "Bergen", "Selger", "2026-12-31"),
+        )
+
+
+class LoginRequiredTests(TestCase):
+    def test_login_page_is_open(self):
+        self.assertEqual(self.client.get("/login/").status_code, 200)
+
+    def test_anonymous_visitor_is_sent_to_login_from_other_pages(self):
+        for url, back_to in [
+            ("/", "/"),
+            ("/admin/", "/admin/"),
+            ("/admin/auth/group/", "/admin/auth/group/"),
+            ("/admin/login/", "/admin/"),
+        ]:
+            with self.subTest(url=url):
+                response = self.client.get(url, follow=True)
+                self.assertEqual(response.redirect_chain[-1][0], f"/login/?next={back_to}")
+                self.assertContains(response, "Logg inn")
+
+
+class AdminAccessTests(TestCase):
+    def test_ansatt_is_refused_the_admin_even_with_is_staff(self):
+        self.client.force_login(make_user("ansatt", is_staff=True))
+        self.assertEqual(self.client.get("/admin/", follow=True).status_code, 403)
+
+    def test_staff_roles_enter_the_admin_without_is_staff(self):
+        for role in ["Avdelingsleder", "IT", "Ledelse"]:
+            with self.subTest(role=role):
+                self.client.force_login(make_user(role.lower(), role, is_staff=False))
+                self.assertEqual(self.client.get("/admin/").status_code, 200)
+
+    def test_deactivated_staff_role_is_sent_to_login_instead_of_the_admin(self):
+        self.client.force_login(make_user("it", "IT", is_active=False))
+        response = self.client.get("/admin/", follow=True)
+        self.assertEqual(response.redirect_chain[-1][0], "/login/?next=/admin/")
