@@ -9,7 +9,7 @@ Bygg `clean/` på nytt fra `raw/`:
 
 ```bash
 cd src
-python manage.py import_legacy
+DJANGO_DEBUG=1 python manage.py import_legacy
 ```
 
 Reglene for rensingen er beskrevet i [docs/c-data-migration](../docs/c-data-migration/README.md).

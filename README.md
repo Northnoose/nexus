@@ -22,6 +22,7 @@ cd src
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
+export DJANGO_DEBUG=1
 python manage.py migrate
 python manage.py loaddata demo
 python manage.py import_legacy
