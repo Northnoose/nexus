@@ -34,6 +34,48 @@
     {% else %}
     <p>Du har ikke noe utstyr registrert på deg.</p>
     {% endif %}
+    {% if organisation %}
+    <h2>Åpne henvendelser per status</h2>
+    <table>
+      {% for status, label, count in organisation.tickets_per_status %}
+      <tr><th>{% if links %}<a href="{% url 'admin:support_ticket_changelist' %}?status__exact={{ status }}">{{ label }}</a>{% else %}{{ label }}{% endif %}</th><td>{{ count }}</td></tr>
+      {% endfor %}
+    </table>
+    <h2>Nye henvendelser uten behandler</h2>
+    {% if organisation.unhandled_tickets %}
+    <ul>
+      {% for ticket in organisation.unhandled_tickets %}
+      <li>{% if links %}<a href="{% url 'admin:support_ticket_change' ticket.pk %}">{% endif %}{{ ticket }}: {{ ticket.description|truncatechars:80 }}{% if links %}</a>{% endif %}</li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p>Ingen nye henvendelser venter på behandler.</p>
+    {% endif %}
+    <h2>Utstyr per status og lokasjon</h2>
+    <table>
+      <tr><th>Lokasjon</th>{% for label in organisation.equipment_statuses %}<th>{{ label }}</th>{% endfor %}</tr>
+      {% for location, counts in organisation.equipment_per_location %}
+      <tr><th>{{ location }}</th>{% for count in counts %}<td>{{ count }}</td>{% endfor %}</tr>
+      {% endfor %}
+    </table>
+    <h2>Utstyr hos deaktiverte brukere</h2>
+    {% if organisation.deactivated_holders_equipment %}
+    <ul>
+      {% for equipment in organisation.deactivated_holders_equipment %}
+      <li>{% if links %}<a href="{% url 'admin:inventory_equipment_change' equipment.pk %}">{% endif %}{{ equipment }}{% if equipment.serial_number %} ({{ equipment.serial_number }}){% endif %}{% if links %}</a>{% endif %} hos {{ equipment.assigned_to.get_full_name|default:equipment.assigned_to.username }}</li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p>Ingen deaktiverte brukere har utstyr.</p>
+    {% endif %}
+    <h2>De ti siste endringene</h2>
+    <table>
+      <tr><th>Tidspunkt</th><th>Utfører</th><th>Handling</th><th>Objekt</th><th>Felt</th><th>Gammel verdi</th><th>Ny verdi</th></tr>
+      {% for entry in organisation.latest_changes %}
+      <tr class="change"><td>{{ entry.timestamp|date:"j. F Y H:i" }}</td><td>{{ entry.performed_by }}</td><td>{{ entry.get_action_display }}</td><td>{{ entry.object_repr }}</td><td>{{ entry.field }}</td><td>{{ entry.old_value|truncatechars:60 }}</td><td>{{ entry.new_value|truncatechars:60 }}</td></tr>
+      {% endfor %}
+    </table>
+    {% endif %}
     <p><a href="{% url 'admin:index' %}">Administrasjon</a></p>
   </main>
 </body>

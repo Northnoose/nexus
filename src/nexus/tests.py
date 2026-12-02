@@ -4,6 +4,9 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 
 from accounts.models import Department, Location
+from accounts.tests import make_user
+from inventory.models import Category, Equipment
+from support.models import Ticket
 
 User = get_user_model()
 DEMO_PASSWORD = "nexus-demo"
@@ -20,6 +23,113 @@ class OverviewTests(TestCase):
         User.objects.create_user(username="kari", password="hemmelig-123")
         response = self.client.post("/login/", {"username": "kari", "password": "hemmelig-123"})
         self.assertRedirects(response, "/")
+
+
+class OrganisationOverviewTests(TestCase):
+    def setUp(self):
+        oslo = Location.objects.create(name="Oslo")
+        bergen = Location.objects.create(name="Bergen")
+        kari = make_user("kari", location=oslo)
+        it = make_user("it", "IT")
+        self.unhandled = Ticket.objects.create(reporter=kari, description="Skjermen er svart")
+        Ticket.objects.create(reporter=kari, description="Har behandler", handler=it)
+        Ticket.objects.create(reporter=kari, description="Jobber med", status=Ticket.IN_PROGRESS)
+        Ticket.objects.create(reporter=kari, description="Ferdig", status=Ticket.RESOLVED, resolution="Byttet")
+        laptop = Category.objects.create(name="Laptop")
+        Equipment.objects.create(category=laptop, location=oslo, status="in_use", assigned_to=kari)
+        Equipment.objects.create(category=laptop, location=oslo, status="in_use", assigned_to=kari)
+        Equipment.objects.create(category=laptop, location=bergen, status="available")
+        ola = make_user("ola", first_name="Ola", last_name="Hansen")
+        self.olas = Equipment.objects.create(
+            category=laptop, location=bergen, status="in_use", assigned_to=ola, serial_number="OLA-1",
+        )
+        ola.is_active = False
+        ola.save()
+        self.viewers = {role: make_user(f"viewer-{role}", role) for role in ["Ansatt", "Avdelingsleder", "IT", "Ledelse"]}
+        self.unhandled.priority = Ticket.HIGH
+        self.unhandled.save()
+
+    def overview_as(self, role):
+        self.client.force_login(self.viewers[role])
+        return self.client.get("/")
+
+    def test_it_sees_open_tickets_per_status_with_links(self):
+        response = self.overview_as("IT")
+        for status, label, count in [("new", "Ny", 2), ("in_progress", "Under behandling", 1),
+                                     ("waiting", "Venter på melder", 0)]:
+            with self.subTest(status=status):
+                self.assertContains(
+                    response,
+                    f'<tr><th><a href="/admin/support/ticket/?status__exact={status}">{label}</a></th>'
+                    f"<td>{count}</td></tr>",
+                    html=True,
+                )
+
+    def test_it_sees_new_tickets_without_handler_with_links(self):
+        response = self.overview_as("IT")
+        self.assertContains(
+            response,
+            f'<li><a href="/admin/support/ticket/{self.unhandled.pk}/change/">'
+            f"Henvendelse #{self.unhandled.pk}: Skjermen er svart</a></li>",
+            html=True,
+        )
+        self.assertNotContains(response, "Har behandler")
+
+    def test_it_sees_equipment_per_status_and_location(self):
+        response = self.overview_as("IT")
+        self.assertContains(
+            response,
+            "<tr><th>Lokasjon</th><th>Tilgjengelig</th><th>I bruk</th><th>Til reparasjon</th>"
+            "<th>Kassert</th></tr>",
+            html=True,
+        )
+        self.assertContains(response, "<tr><th>Bergen</th><td>1</td><td>1</td><td>0</td><td>0</td></tr>", html=True)
+        self.assertContains(response, "<tr><th>Oslo</th><td>0</td><td>2</td><td>0</td><td>0</td></tr>", html=True)
+
+    def test_it_sees_equipment_held_by_deactivated_users_with_links(self):
+        response = self.overview_as("IT")
+        self.assertContains(
+            response,
+            f'<li><a href="/admin/inventory/equipment/{self.olas.pk}/change/">'
+            f"Laptop #{self.olas.pk} (OLA-1)</a> hos Ola Hansen</li>",
+            html=True,
+        )
+
+    def test_it_sees_the_ten_latest_changes(self):
+        response = self.overview_as("IT")
+        self.assertContains(response, '<tr class="change">', count=10)
+        self.assertContains(
+            response,
+            f"<td>endret</td><td>Henvendelse #{self.unhandled.pk}</td><td>prioritet</td><td>Normal</td><td>Høy</td>",
+        )
+        self.assertContains(response, "<td>innlogging</td><td>viewer-IT</td>")
+
+    def test_management_sees_the_same_figures_without_action_links(self):
+        response = self.overview_as("Ledelse")
+        for fragment in [
+            "<tr><th>Ny</th><td>2</td></tr>",
+            "<tr><th>Under behandling</th><td>1</td></tr>",
+            "<tr><th>Venter på melder</th><td>0</td></tr>",
+            f"<li>Henvendelse #{self.unhandled.pk}: Skjermen er svart</li>",
+            "<tr><th>Oslo</th><td>0</td><td>2</td><td>0</td><td>0</td></tr>",
+            f"<li>Laptop #{self.olas.pk} (OLA-1) hos Ola Hansen</li>",
+        ]:
+            with self.subTest(fragment=fragment):
+                self.assertContains(response, fragment, html=True)
+        self.assertContains(response, '<tr class="change">', count=10)
+        self.assertNotContains(response, "/admin/support/")
+        self.assertNotContains(response, "/admin/inventory/")
+
+    def test_employees_and_department_managers_do_not_see_the_organisation_figures(self):
+        for role in ["Ansatt", "Avdelingsleder"]:
+            response = self.overview_as(role)
+            for heading in ["Åpne henvendelser per status", "Nye henvendelser uten behandler",
+                            "Utstyr per status og lokasjon", "Utstyr hos deaktiverte brukere",
+                            "De ti siste endringene"]:
+                with self.subTest(role=role, heading=heading):
+                    self.assertNotContains(response, heading)
+            self.assertNotContains(response, "Skjermen er svart")
+            self.assertNotContains(response, "OLA-1")
 
 
 class DemoFixtureTests(TestCase):
