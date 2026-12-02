@@ -30,6 +30,12 @@ class UserAdmin(NoDeleteAdmin, DjangoUserAdmin):
     ]
     readonly_fields = ["last_login", "date_joined"]
 
+    def has_change_permission(self, request, obj=None):
+        """Let only a superuser change a superuser or set their password, so IT cannot take the account over."""
+        if obj is not None and obj.is_superuser and not request.user.is_superuser:
+            return False
+        return super().has_change_permission(request, obj)
+
     def formfield_for_manytomany(self, db_field, request, **kwargs):
         """Offer only the roles that come on top of Ansatt (ADR 0005)."""
         if db_field.name == "groups":

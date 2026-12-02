@@ -166,3 +166,30 @@ class ManagementReadsUsersTests(TestCase):
         self.assertEqual(self.client.post(url, change_form(self.ola, first_name="Endret")).status_code, 403)
         self.assertNotContains(self.client.get(url), "Endret")
         self.assertEqual(self.client.get(f"/admin/accounts/user/{self.ola.pk}/password/").status_code, 403)
+
+
+class SuperuserGuardTests(TestCase):
+    def setUp(self):
+        self.root = User.objects.create_superuser("root", password="root-passord-1")
+        self.client.force_login(make_user("it", "IT"))
+
+    def test_it_cannot_change_a_superuser_or_set_their_password(self):
+        url = f"/admin/accounts/user/{self.root.pk}/"
+        self.assertEqual(self.client.post(f"{url}change/", change_form(self.root, is_active="")).status_code, 403)
+        self.assertEqual(self.client.get(f"{url}password/").status_code, 403)
+        response = self.client.post(f"{url}password/", {
+            "usable_password": "true", "password1": "overtatt-99", "password2": "overtatt-99",
+        })
+        self.assertEqual(response.status_code, 403)
+        self.root.refresh_from_db()
+        self.assertTrue(self.root.is_active)
+        self.assertTrue(self.root.check_password("root-passord-1"))
+
+    def test_it_still_sets_the_password_of_an_ordinary_user(self):
+        ola = make_user("ola")
+        response = self.client.post(f"/admin/accounts/user/{ola.pk}/password/", {
+            "usable_password": "true", "password1": "nytt-passord-77", "password2": "nytt-passord-77",
+        })
+        self.assertEqual(response.status_code, 302)
+        ola.refresh_from_db()
+        self.assertTrue(ola.check_password("nytt-passord-77"))
