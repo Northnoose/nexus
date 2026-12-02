@@ -3,7 +3,10 @@ from django.apps import AppConfig, apps
 from django.contrib.auth.signals import user_logged_in, user_login_failed
 from django.db.models.signals import m2m_changed, post_save, pre_save
 
-AUDITED_MODELS = ["accounts.User", "accounts.Department", "accounts.Location"]
+AUDITED_MODELS = [
+    "accounts.User", "accounts.Department", "accounts.Location",
+    "inventory.Category", "inventory.Equipment",
+]
 
 
 class AuditConfig(AppConfig):

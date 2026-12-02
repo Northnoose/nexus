@@ -1,0 +1,29 @@
+{% extends "admin/change_form.html" %}
+
+{% block after_related_objects %}
+{{ block.super }}
+{% if history is not None %}
+<div class="module">
+  <h2>Historikk</h2>
+  <table>
+    <thead>
+      <tr><th>Tidspunkt</th><th>Utfører</th><th>Handling</th><th>Felt</th><th>Gammel verdi</th><th>Ny verdi</th></tr>
+    </thead>
+    <tbody>
+      {% for entry in history %}
+      <tr>
+        <td>{{ entry.timestamp }}</td>
+        <td>{{ entry.performed_by }}</td>
+        <td>{{ entry.get_action_display }}</td>
+        <td>{{ entry.field }}</td>
+        <td>{{ entry.old_value }}</td>
+        <td>{{ entry.new_value }}</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="6">Ingen historikk.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% endblock %}

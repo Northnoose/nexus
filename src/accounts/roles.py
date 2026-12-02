@@ -16,10 +16,13 @@ ROLE_PERMISSIONS = {
         "accounts.view_department", "accounts.add_department", "accounts.change_department",
         "accounts.view_location", "accounts.add_location", "accounts.change_location",
         "audit.view_auditentry",
+        "inventory.view_category", "inventory.add_category", "inventory.change_category",
+        "inventory.view_equipment", "inventory.add_equipment", "inventory.change_equipment",
     ],
     MANAGEMENT: [
         "accounts.view_user", "accounts.view_department", "accounts.view_location",
         "audit.view_auditentry",
+        "inventory.view_category", "inventory.view_equipment",
     ],
 }
 
