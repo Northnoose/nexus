@@ -36,7 +36,7 @@ class UserScopeTests(DepartmentManagerTestCase):
     def test_users_in_other_departments_cannot_be_reached_by_url(self):
         url = f"{USERS_URL}{self.kari.pk}/"
         self.assertRedirects(self.client.get(f"{url}change/"), "/admin/")
-        self.assertEqual(self.client.get(f"{url}password/").status_code, 404)
+        self.assertEqual(self.client.get(f"{url}password/").status_code, 403)
         self.client.post(f"{url}change/", change_form(self.kari, first_name="Endret"))
         self.kari.refresh_from_db()
         self.assertEqual(self.kari.first_name, "Kari")
@@ -71,14 +71,37 @@ class ChangeEmployeeTests(DepartmentManagerTestCase):
     def test_manager_changes_name_location_and_job_title_and_deactivates(self):
         url = f"{USERS_URL}{self.ola.pk}/change/"
         response = self.client.post(url, change_form(
-            self.ola, first_name="Olav", last_name="Hansen", location=self.bergen.pk,
-            job_title="Selger", is_active="",
+            self.ola, first_name="Olav", last_name="Hansen", location=self.bergen.pk, job_title="Selger",
         ))
         self.assertEqual(response.status_code, 302)
         page = self.client.get(url)
         for value in ['value="Olav"', 'value="Hansen"', 'value="Selger"', f'<option value="{self.bergen.pk}" selected>']:
             self.assertContains(page, value)
-        self.assertContains(self.client.get(USERS_URL, {"is_active__exact": "0"}), ">ola<")
+        self.ola.refresh_from_db()
+        self.assertEqual(self.client.post(url, change_form(self.ola, is_active="")).status_code, 302)
+        self.assertContains(self.client.get(USERS_URL, {"active": "no"}), ">ola<")
+
+    def test_manager_cannot_reactivate_a_deactivated_employee(self):
+        self.ola.is_active = False
+        self.ola.save()
+        url = f"{USERS_URL}{self.ola.pk}/change/"
+        self.assertNotContains(self.client.get(url), 'name="is_active"')
+        response = self.client.post(url, change_form(self.ola, is_active="on", end_date=""))
+        self.assertEqual(response.status_code, 403)
+        self.ola.refresh_from_db()
+        self.assertFalse(self.ola.is_active)
+
+        self.client.force_login(make_user("it", "IT"))
+        self.assertEqual(self.client.post(url, change_form(self.ola, is_active="on", end_date="")).status_code, 302)
+        self.ola.refresh_from_db()
+        self.assertTrue(self.ola.is_active)
+
+    def test_manager_cannot_set_the_end_date(self):
+        url = f"{USERS_URL}{self.ola.pk}/change/"
+        self.assertNotContains(self.client.get(url), 'name="end_date"')
+        self.client.post(url, change_form(self.ola, end_date="2027-01-31"))
+        self.ola.refresh_from_db()
+        self.assertIsNone(self.ola.end_date)
 
     def test_manager_cannot_change_roles_department_or_superuser_status(self):
         it = Group.objects.get(name="IT")
@@ -98,6 +121,50 @@ class ChangeEmployeeTests(DepartmentManagerTestCase):
         self.assertEqual(self.client.get(f"{USERS_URL}{colleague.pk}/password/").status_code, 403)
         self.client.force_login(colleague)
         self.assertEqual(self.client.get("/admin/").status_code, 200)
+
+    def test_manager_cannot_change_a_superuser_in_the_department_or_themselves(self):
+        root = User.objects.create_superuser("root", password="x", department=self.sales, first_name="Rot")
+        for user in [root, self.manager]:
+            with self.subTest(user=user.username):
+                url = f"{USERS_URL}{user.pk}/"
+                self.assertNotContains(self.client.get(f"{url}change/"), 'name="first_name"')
+                response = self.client.post(f"{url}change/", change_form(user, first_name="Endret"))
+                self.assertEqual(response.status_code, 403)
+                self.assertEqual(self.client.get(f"{url}password/").status_code, 403)
+                user.refresh_from_db()
+                self.assertNotEqual(user.first_name, "Endret")
+
+
+class PasswordTests(DepartmentManagerTestCase):
+    def test_manager_cannot_set_an_employees_password_and_sees_no_link_to_it(self):
+        url = f"{USERS_URL}{self.ola.pk}/password/"
+        self.assertEqual(self.client.get(url).status_code, 403)
+        response = self.client.post(url, {
+            "usable_password": "true", "password1": "overtatt-99", "password2": "overtatt-99",
+        })
+        self.assertEqual(response.status_code, 403)
+        self.ola.refresh_from_db()
+        self.assertTrue(self.ola.check_password("x"))
+        self.assertNotContains(self.client.get(f"{USERS_URL}{self.ola.pk}/change/"), "password/")
+
+    def test_it_still_sets_the_password_of_the_same_employee(self):
+        self.client.force_login(make_user("it", "IT"))
+        response = self.client.post(f"{USERS_URL}{self.ola.pk}/password/", {
+            "usable_password": "true", "password1": "nytt-passord-77", "password2": "nytt-passord-77",
+        })
+        self.assertEqual(response.status_code, 302)
+        self.ola.refresh_from_db()
+        self.assertTrue(self.ola.check_password("nytt-passord-77"))
+
+    def test_manager_still_gives_a_new_employee_a_start_password(self):
+        self.client.post(f"{USERS_URL}add/", {
+            "username": "per", "usable_password": "true",
+            "password1": "start-passord-42", "password2": "start-passord-42",
+        })
+        self.client.logout()
+        self.assertRedirects(
+            self.client.post("/login/", {"username": "per", "password": "start-passord-42"}), "/"
+        )
 
 
 class EquipmentTestCase(DepartmentManagerTestCase):

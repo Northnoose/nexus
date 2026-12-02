@@ -1,8 +1,8 @@
 """Admin for categories and equipment: search, filters with Kassert hidden by default, the history from the change log, and no deletion (ADR 0003, 0008, 0011)."""
 from django.contrib import admin
 from django.contrib.auth import get_user_model
-from django.db.models import Q
 
+from accounts.admin import NoDeleteAdmin
 from accounts.models import Department
 from accounts.roles import in_own_department, is_department_scoped
 from audit.models import AuditEntry
@@ -46,21 +46,16 @@ class DepartmentFilter(admin.SimpleListFilter):
     def queryset(self, request, queryset):
         if self.value() is None:
             return queryset
-        return queryset.filter(
-            Q(assigned_to__department=self.value()) | Q(responsible_department=self.value())
-        )
+        return queryset.of_department(self.value())
 
 
 @admin.register(Category)
-class CategoryAdmin(admin.ModelAdmin):
+class CategoryAdmin(NoDeleteAdmin):
     search_fields = ["name"]
-
-    def has_delete_permission(self, request, obj=None):
-        return False
 
 
 @admin.register(Equipment)
-class EquipmentAdmin(admin.ModelAdmin):
+class EquipmentAdmin(NoDeleteAdmin):
     list_display = [
         "__str__", "category", "status", "location", "assigned_to",
         "responsible_department", "serial_number", "legacy_id",
@@ -75,7 +70,7 @@ class EquipmentAdmin(admin.ModelAdmin):
         """Show Avdelingsleder only the department's equipment (ADR 0014)."""
         queryset = super().get_queryset(request)
         if is_department_scoped(request.user):
-            return in_own_department(request.user, queryset, "assigned_to__department", "responsible_department")
+            return queryset.of_department(request.user.department_id)
         return queryset
 
     def get_readonly_fields(self, request, obj=None):
@@ -112,6 +107,3 @@ class EquipmentAdmin(admin.ModelAdmin):
         return super().change_view(
             request, object_id, form_url, {**(extra_context or {}), "history": history}
         )
-
-    def has_delete_permission(self, request, obj=None):
-        return False

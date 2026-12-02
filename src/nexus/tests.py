@@ -21,6 +21,12 @@ class OverviewTests(TestCase):
         )
         self.assertContains(self.client.get("/"), "Innlogget som Kari Nordmann")
 
+    def test_only_roles_with_admin_access_see_the_link_to_the_admin(self):
+        self.client.force_login(make_user("kari"))
+        self.assertNotContains(self.client.get("/"), 'href="/admin/"')
+        self.client.force_login(make_user("it", "IT"))
+        self.assertContains(self.client.get("/"), '<a href="/admin/">Administrasjon</a>')
+
     def test_logging_in_lands_on_the_overview(self):
         User.objects.create_user(username="kari", password="hemmelig-123")
         response = self.client.post("/login/", {"username": "kari", "password": "hemmelig-123"})

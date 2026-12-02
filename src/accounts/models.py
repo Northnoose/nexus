@@ -1,5 +1,5 @@
-"""The custom user model with department, location, job title and end date, plus Department and Location."""
-from django.contrib.auth.models import AbstractUser
+"""The custom user model with department, location, job title, end date and the groups named roles (GLOSSARY: Rolle), plus Department and Location."""
+from django.contrib.auth.models import AbstractUser, Group
 from django.db import models
 from django.utils import timezone
 
@@ -37,10 +37,22 @@ class User(AbstractUser):
     )
     job_title = models.CharField("stillingstittel", max_length=100, blank=True)
     end_date = models.DateField("sluttdato", null=True, blank=True)
+    groups = models.ManyToManyField(
+        Group, blank=True, related_name="user_set", related_query_name="user", verbose_name="roller",
+        help_text="Rollene til brukeren. Alle brukere har rollen Ansatt.",
+    )
 
     class Meta(AbstractUser.Meta):
         verbose_name = "bruker"
         verbose_name_plural = "brukere"
+
+    def display_name(self):
+        """The full name, or the username when no name is set."""
+        return self.get_full_name() or self.username
+
+    def role_names(self):
+        """The names of the user's roles."""
+        return set(self.groups.values_list("name", flat=True))
 
     def save(self, *args, **kwargs):
         """Date a deactivation today when no end date was given (ADR 0013)."""

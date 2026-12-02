@@ -44,6 +44,7 @@ Demodataene har én bruker per rolle. Alle har passordet `nexus-demo`, som bare 
 
 ## Arbeidsprosess
 
+- Filnavn: små bokstaver med bindestrek, som `work-log.md`. Unntak er navn som Python eller Django krever, som `import_legacy.py` og malen `admin/inventory/equipment/change_form.html`.
 - Commit-historikk: `git log`, eller fanen «Commits» på GitHub.
 - Arbeidslogg: [docs/work-log.md](docs/work-log.md)
 

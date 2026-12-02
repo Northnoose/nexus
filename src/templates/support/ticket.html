@@ -12,13 +12,13 @@
     <dl>
       <dt>Hva er problemet?</dt><dd>{{ ticket.description|linebreaksbr }}</dd>
       <dt>Utstyr</dt><dd>{{ ticket.equipment|default:"–" }}</dd>
-      <dt>Melder</dt><dd>{{ ticket.reporter.get_full_name|default:ticket.reporter.username }}</dd>
+      <dt>Melder</dt><dd>{{ ticket.reporter.display_name }}</dd>
       <dt>Opprettet</dt><dd>{{ ticket.created }}</dd>
       <dt>Avdeling</dt><dd>{{ ticket.department|default:"–" }}</dd>
       <dt>Lokasjon</dt><dd>{{ ticket.location|default:"–" }}</dd>
       <dt>Status</dt><dd>{{ ticket.get_status_display }}</dd>
       <dt>Prioritet</dt><dd>{{ ticket.get_priority_display }}</dd>
-      <dt>Behandler</dt><dd>{% if ticket.handler %}{{ ticket.handler.get_full_name|default:ticket.handler.username }}{% else %}–{% endif %}</dd>
+      <dt>Behandler</dt><dd>{% if ticket.handler %}{{ ticket.handler.display_name }}{% else %}–{% endif %}</dd>
       <dt>Løsning</dt><dd>{{ ticket.resolution|linebreaksbr|default:"–" }}</dd>
     </dl>
     {% if ticket.status == "resolved" %}
@@ -30,7 +30,7 @@
     <h2>Kommentarer</h2>
     {% for comment in ticket.comments.all %}
     <article>
-      <p><strong>{{ comment.author.get_full_name|default:comment.author.username }}</strong>, {{ comment.created }}</p>
+      <p><strong>{{ comment.author.display_name }}</strong>, {{ comment.created }}</p>
       <p>{{ comment.text|linebreaksbr }}</p>
     </article>
     {% empty %}

@@ -1,11 +1,12 @@
 """Read-only admin for the change log: nobody may add, change or delete entries, not even the superuser (ADR 0012)."""
 from django.contrib import admin
 
+from accounts.admin import NoDeleteAdmin
 from audit.models import AuditEntry
 
 
 @admin.register(AuditEntry)
-class AuditEntryAdmin(admin.ModelAdmin):
+class AuditEntryAdmin(NoDeleteAdmin):
     list_display = [
         "timestamp", "performed_by", "action", "object_type", "object_repr",
         "field", "old_value", "new_value",
@@ -22,7 +23,4 @@ class AuditEntryAdmin(admin.ModelAdmin):
         return False
 
     def has_change_permission(self, request, obj=None):
-        return False
-
-    def has_delete_permission(self, request, obj=None):
         return False

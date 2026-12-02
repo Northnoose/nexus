@@ -64,7 +64,7 @@ def is_department_scoped(user):
     """Tell whether the user's admin access stops at their own department: Avdelingsleder without IT and not the superuser (ADR 0014)."""
     if user.is_superuser:
         return False
-    roles = set(user.groups.values_list("name", flat=True))
+    roles = user.role_names()
     return DEPARTMENT_MANAGER in roles and IT not in roles
 
 

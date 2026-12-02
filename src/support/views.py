@@ -49,5 +49,6 @@ def ticket(request, pk):
     if form.is_valid():
         form.instance.ticket, form.instance.author = ticket, request.user
         form.save()
+        ticket.commented_by(request.user)
         return redirect("ticket", pk=pk)
     return render(request, "support/ticket.html", {"ticket": ticket, "form": form})

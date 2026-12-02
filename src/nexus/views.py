@@ -3,19 +3,20 @@ from django.db.models import Count
 from django.shortcuts import render
 
 from accounts.models import Location
-from accounts.roles import DEPARTMENT_MANAGER, IT, MANAGEMENT, in_own_department
+from accounts.roles import DEPARTMENT_MANAGER, IT, MANAGEMENT, has_admin_access, in_own_department
 from audit.models import AuditEntry
 from inventory.models import Equipment
 from support.models import Ticket
 
 
 def overview(request):
-    """Render the overview: the report button, own open tickets and own equipment for everyone, organisation figures for IT and Ledelse, and the department's counts for Avdelingsleder (ADR 0019)."""
+    """Render the overview: the report button, own open tickets and own equipment for everyone, the admin link for the roles that may enter it, organisation figures for IT and Ledelse, and the department's counts for Avdelingsleder (ADR 0019)."""
     context = {
         "open_tickets": request.user.tickets.exclude(status=Ticket.RESOLVED),
         "my_equipment": request.user.equipment.select_related("category"),
+        "admin_access": has_admin_access(request.user),
     }
-    roles = set(request.user.groups.values_list("name", flat=True))
+    roles = request.user.role_names()
     if roles & {IT, MANAGEMENT}:
         context["organisation"] = organisation_figures()
         context["links"] = IT in roles
@@ -23,9 +24,8 @@ def overview(request):
         context["department_open_tickets"] = in_own_department(
             request.user, Ticket.objects.exclude(status=Ticket.RESOLVED), "department"
         ).count()
-        context["department_equipment"] = in_own_department(
-            request.user, Equipment.objects.exclude(status=Equipment.RETIRED),
-            "assigned_to__department", "responsible_department",
+        context["department_equipment"] = Equipment.objects.exclude(status=Equipment.RETIRED).of_department(
+            request.user.department_id
         ).count()
     return render(request, "overview.html", context)
 

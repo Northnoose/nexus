@@ -1,10 +1,13 @@
-"""Admin for users, departments and locations: IT creates, changes and deactivates; nobody deletes (ADR 0003, 0015)."""
+"""Admin for users, departments and locations: IT creates, changes and deactivates; nobody deletes (ADR 0003, 0015). Roles are defined in code, so the admin has no page for them (ADR 0005)."""
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
 from django.contrib.auth.models import Group
+from django.core.exceptions import PermissionDenied
 
 from accounts.models import Department, Location, User
 from accounts.roles import ADMIN_ROLES, EMPLOYEE, in_own_department, is_department_scoped
+
+admin.site.unregister(Group)
 
 
 class NoDeleteAdmin(admin.ModelAdmin):
@@ -13,10 +16,40 @@ class NoDeleteAdmin(admin.ModelAdmin):
         return False
 
 
+class ActiveFilter(admin.SimpleListFilter):
+    """Filter on whether the user is active; with no choice made, deactivated users are left out (ADR 0003)."""
+
+    title = "aktiv"
+    parameter_name = "active"
+
+    def lookups(self, request, model_admin):
+        return [("no", "Deaktiverte"), ("all", "Alle, også deaktiverte")]
+
+    def queryset(self, request, queryset):
+        if self.value() is None:
+            return queryset.filter(is_active=True)
+        if self.value() == "no":
+            return queryset.filter(is_active=False)
+        return queryset
+
+    def choices(self, changelist):
+        """Name the default choice for what it shows: the active users."""
+        default, *rest = super().choices(changelist)
+        return [{**default, "display": "Aktive"}, *rest]
+
+
+class RoleFilter(admin.RelatedFieldListFilter):
+    """Filter on role, titled in the singular like the other filters."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.title = "rolle"
+
+
 @admin.register(User)
 class UserAdmin(NoDeleteAdmin, DjangoUserAdmin):
     list_display = ["username", "first_name", "last_name", "department", "location", "is_active"]
-    list_filter = ["is_active", "department", "location", "groups"]
+    list_filter = [ActiveFilter, "department", "location", ("groups", RoleFilter)]
     fieldsets = [
         (None, {"fields": ["username", "password"]}),
         ("Personalia", {"fields": ["first_name", "last_name", "email", "job_title"]}),
@@ -38,18 +71,19 @@ class UserAdmin(NoDeleteAdmin, DjangoUserAdmin):
         return queryset
 
     def get_fieldsets(self, request, obj=None):
-        """Leave the department out of Avdelingsleder's add form; the new user joins the manager's department."""
+        """Leave the department out of Avdelingsleder's add form, since the new user joins the manager's department, and the password out of their change form, since resets stay with IT."""
         fieldsets = super().get_fieldsets(request, obj)
-        if obj is None and is_department_scoped(request.user):
-            return [(name, {**opts, "fields": [f for f in opts["fields"] if f != "department"]})
+        if is_department_scoped(request.user):
+            hidden = "department" if obj is None else "password"
+            return [(name, {**opts, "fields": [f for f in opts["fields"] if f != hidden]})
                     for name, opts in fieldsets]
         return fieldsets
 
     def get_readonly_fields(self, request, obj=None):
-        """Let Avdelingsleder change only name, location, job title, end date and whether the user is active."""
+        """Let Avdelingsleder change only name, location and job title, and deactivate (ADR 0014)."""
         readonly = super().get_readonly_fields(request, obj)
         if obj is not None and is_department_scoped(request.user):
-            return [*readonly, "username", "email", "department", "groups"]
+            return [*readonly, "username", "email", "department", "end_date", "groups"]
         return readonly
 
     def save_model(self, request, obj, form, change):
@@ -59,12 +93,20 @@ class UserAdmin(NoDeleteAdmin, DjangoUserAdmin):
         super().save_model(request, obj, form, change)
 
     def has_change_permission(self, request, obj=None):
-        """Let only a superuser change a superuser, and Avdelingsleder only users who are just Ansatt, so neither can take over an account with more access."""
+        """Let only a superuser change a superuser, and Avdelingsleder only active users who are just Ansatt, so neither can take over an account with more access and reactivation stays with IT."""
         if obj is not None and obj.is_superuser and not request.user.is_superuser:
             return False
-        if obj is not None and is_department_scoped(request.user) and obj.groups.exclude(name=EMPLOYEE).exists():
+        if obj is not None and is_department_scoped(request.user) and (
+            not obj.is_active or obj.groups.exclude(name=EMPLOYEE).exists()
+        ):
             return False
         return super().has_change_permission(request, obj)
+
+    def user_change_password(self, request, id, form_url=""):
+        """Refuse Avdelingsleder every password reset; they set only the start password on the add form (ADR 0014)."""
+        if is_department_scoped(request.user):
+            raise PermissionDenied
+        return super().user_change_password(request, id, form_url)
 
     def formfield_for_manytomany(self, db_field, request, **kwargs):
         """Offer only the roles that come on top of Ansatt (ADR 0005)."""

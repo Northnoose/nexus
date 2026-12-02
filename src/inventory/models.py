@@ -2,6 +2,7 @@
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.db.models import Q
 
 from accounts.models import Department, Location
 
@@ -16,6 +17,14 @@ class Category(models.Model):
 
     def __str__(self):
         return self.name
+
+
+class EquipmentQuerySet(models.QuerySet):
+    def of_department(self, department_id):
+        """The department's equipment: assigned to its people, or with it as responsible department; no department has none (ADR 0014)."""
+        if department_id is None:
+            return self.none()
+        return self.filter(Q(assigned_to__department=department_id) | Q(responsible_department=department_id))
 
 
 class Equipment(models.Model):
@@ -43,6 +52,8 @@ class Equipment(models.Model):
     serial_number = models.CharField("serienummer", max_length=100, blank=True)
     note = models.TextField("merknad", blank=True)
     legacy_id = models.IntegerField("gammel ID", null=True, blank=True)
+
+    objects = EquipmentQuerySet.as_manager()
 
     class Meta:
         ordering = ["pk"]

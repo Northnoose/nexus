@@ -8,7 +8,7 @@
 <body>
   <main>
     <h1>Nexus – oversikt</h1>
-    <p>Innlogget som {{ user.get_full_name|default:user.username }}</p>
+    <p>Innlogget som {{ user.display_name }}</p>
     <form method="post" action="{% url 'logout' %}">
       {% csrf_token %}
       <button type="submit">Logg ut</button>
@@ -62,7 +62,7 @@
     {% if organisation.deactivated_holders_equipment %}
     <ul>
       {% for equipment in organisation.deactivated_holders_equipment %}
-      <li>{% if links %}<a href="{% url 'admin:inventory_equipment_change' equipment.pk %}">{% endif %}{{ equipment }}{% if equipment.serial_number %} ({{ equipment.serial_number }}){% endif %}{% if links %}</a>{% endif %} hos {{ equipment.assigned_to.get_full_name|default:equipment.assigned_to.username }}</li>
+      <li>{% if links %}<a href="{% url 'admin:inventory_equipment_change' equipment.pk %}">{% endif %}{{ equipment }}{% if equipment.serial_number %} ({{ equipment.serial_number }}){% endif %}{% if links %}</a>{% endif %} hos {{ equipment.assigned_to.display_name }}</li>
       {% endfor %}
     </ul>
     {% else %}
@@ -83,7 +83,9 @@
       <li><a href="{% url 'admin:inventory_equipment_changelist' %}">Utstyr i avdelingen: {{ department_equipment }}</a></li>
     </ul>
     {% endif %}
+    {% if admin_access %}
     <p><a href="{% url 'admin:index' %}">Administrasjon</a></p>
+    {% endif %}
   </main>
 </body>
 </html>

@@ -6,6 +6,7 @@ from django.utils import timezone
 
 from accounts.models import Department, Location
 from accounts.tests import make_user
+from inventory.models import Category, Equipment
 
 User = get_user_model()
 
@@ -76,6 +77,17 @@ class RoleAssignmentTests(TestCase):
         self.client.force_login(make_user("leder", "Ledelse"))
         self.assertContains(self.client.get(self.url), "Ansatt")
 
+    def test_the_admin_calls_them_roles_not_groups(self):
+        for viewer in [self.it, make_user("leder", "Ledelse")]:
+            with self.subTest(viewer=viewer.username):
+                self.client.force_login(viewer)
+                page = self.client.get(self.url)
+                self.assertContains(page, "Roller")
+                self.assertNotContains(page, "rupper")
+                page = self.client.get("/admin/accounts/user/")
+                self.assertContains(page, 'data-filter-title="rolle"')
+                self.assertNotContains(page, "rupper")
+
     def test_ansatt_is_not_offered_as_a_role_to_tick(self):
         page = self.client.get(self.url)
         self.assertNotContains(page, ">Ansatt<")
@@ -105,6 +117,19 @@ class DeactivationTests(TestCase):
         page = self.deactivate(make_user("ola"), end_date="2026-11-15")
         self.assertContains(page, 'value="2026-11-15"')
 
+    def test_it_deactivates_a_user_who_holds_equipment_and_the_equipment_stays_with_them(self):
+        ola = make_user("ola")
+        laptop = Equipment.objects.create(
+            category=Category.objects.create(name="Laptop"), location=Location.objects.create(name="Oslo"),
+            status=Equipment.IN_USE, assigned_to=ola,
+        )
+        self.deactivate(ola)
+        ola.refresh_from_db()
+        self.assertFalse(ola.is_active)
+        self.assertEqual(ola.end_date, timezone.localdate())
+        page = self.client.get(f"/admin/inventory/equipment/{laptop.pk}/change/")
+        self.assertContains(page, f'<option value="{ola.pk}" selected>')
+
     def test_deactivated_user_cannot_log_in(self):
         ola = User.objects.create_user(username="ola", password="start-passord-42")
         self.deactivate(ola)
@@ -112,6 +137,24 @@ class DeactivationTests(TestCase):
         response = self.client.post("/login/", {"username": "ola", "password": "start-passord-42"})
         self.assertEqual(response.status_code, 200)
         self.assertNotIn("_auth_user_id", self.client.session)
+
+
+class UserListTests(TestCase):
+    def setUp(self):
+        make_user("ola", first_name="Ola")
+        make_user("kari", first_name="Kari", is_active=False)
+        self.client.force_login(make_user("it", "IT"))
+
+    def test_the_list_hides_deactivated_users_until_asked(self):
+        page = self.client.get("/admin/accounts/user/")
+        self.assertContains(page, ">ola<")
+        self.assertNotContains(page, ">kari<")
+        page = self.client.get("/admin/accounts/user/", {"active": "no"})
+        self.assertContains(page, ">kari<")
+        self.assertNotContains(page, ">ola<")
+        page = self.client.get("/admin/accounts/user/", {"active": "all"})
+        self.assertContains(page, ">kari<")
+        self.assertContains(page, ">ola<")
 
 
 class OrganisationTests(TestCase):
@@ -193,3 +236,18 @@ class SuperuserGuardTests(TestCase):
         self.assertEqual(response.status_code, 302)
         ola.refresh_from_db()
         self.assertTrue(ola.check_password("nytt-passord-77"))
+
+
+class RolesAreDefinedInCodeTests(TestCase):
+    def test_neither_it_nor_the_superuser_reaches_the_roles_in_the_admin(self):
+        it_role = Group.objects.get(name="IT")
+        for actor in [make_user("it", "IT"), User.objects.create_superuser("root", password="x")]:
+            self.client.force_login(actor)
+            for url in ["/admin/auth/group/", f"/admin/auth/group/{it_role.pk}/change/",
+                        f"/admin/auth/group/{it_role.pk}/delete/"]:
+                with self.subTest(actor=actor.username, url=url):
+                    self.assertIn(self.client.get(url).status_code, [403, 404])
+                    self.assertIn(self.client.post(url, {"post": "yes"}).status_code, [403, 404])
+        self.assertEqual(
+            set(Group.objects.values_list("name", flat=True)), {"Ansatt", "Avdelingsleder", "IT", "Ledelse"}
+        )

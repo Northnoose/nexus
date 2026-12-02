@@ -73,6 +73,12 @@ class Ticket(models.Model):
             self.status = self.IN_PROGRESS
             self.save()
 
+    def commented_by(self, author):
+        """Move a ticket waiting for its reporter to Under behandling when the reporter adds a comment (ADR 0016)."""
+        if author.pk == self.reporter_id and self.status == self.WAITING:
+            self.status = self.IN_PROGRESS
+            self.save()
+
 
 class Comment(models.Model):
     ticket = models.ForeignKey(Ticket, models.PROTECT, related_name="comments", verbose_name="henvendelse")
@@ -87,11 +93,3 @@ class Comment(models.Model):
 
     def __str__(self):
         return f"Kommentar #{self.pk} på {self.ticket}"
-
-    def save(self, *args, **kwargs):
-        """A new comment from the reporter on a ticket waiting for them moves it to Under behandling (ADR 0016)."""
-        adding = self._state.adding
-        super().save(*args, **kwargs)
-        if adding and self.author_id == self.ticket.reporter_id and self.ticket.status == Ticket.WAITING:
-            self.ticket.status = Ticket.IN_PROGRESS
-            self.ticket.save()

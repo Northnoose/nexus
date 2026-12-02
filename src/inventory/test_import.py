@@ -5,7 +5,7 @@ import tempfile
 from pathlib import Path
 
 from django.conf import settings
-from django.core.management import call_command
+from django.core.management import CommandError, call_command
 from django.db.models.signals import post_save
 from django.test import TestCase, override_settings
 
@@ -306,6 +306,22 @@ class LoadTests(RuleTestCase):
         self.assertEqual(
             [(row[0], row[1]) for row in equipment_rows(self.client)], [(1, "Laptop"), (2, "Router")]
         )
+
+    def test_spellings_of_one_new_category_give_one_category_named_by_the_first(self):
+        self.run_import(["1,laptop,Oslo,,Available", "2,LAPTOP,Oslo,,Available"])
+        self.assertEqual([row["kategori"] for row in self.equipment()], ["Laptop", "Laptop"])
+        response = self.client.get("/admin/inventory/category/")
+        self.assertEqual([str(c) for c in response.context["cl"].result_list], ["Laptop"])
+        self.assertEqual(
+            [(row[0], row[1]) for row in equipment_rows(self.client)], [(1, "Laptop"), (2, "Laptop")]
+        )
+
+    def test_a_row_the_model_refuses_stops_the_load_and_leaves_nothing(self):
+        too_large = 2**63
+        with self.assertRaisesMessage(CommandError, f"gammel ID {too_large}"):
+            self.run_import(["1,Laptop,Oslo,,Available", f"{too_large},Router,Oslo,,Available"])
+        self.assertEqual(equipment_rows(self.client), [])
+        self.assertNotContains(self.client.get("/admin/inventory/category/"), "Laptop")
 
     def test_imported_records_are_logged_with_actor_import(self):
         self.run_import(["1001,router,Oslo,IT,Active"])

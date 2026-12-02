@@ -41,7 +41,7 @@ Med demodataene gir eksporten **8 importerte og 2 avviste rader**. `manage.py im
 | 10 | -1009 | Gammel ID 1009, I bruk, tildelt Erik, merknad `Opprinnelig ID -1009` |
 | 11 | 1010 | Router, I bruk, ansvarlig avdeling IT |
 
-De importerte radene lastes inn i databasen én gang, i én transaksjon, og står i endringsloggen med utfører «import» ([0020](../adr/0020-import-loads-database-once.md)). Koden ligger i [import_legacy.py](../../src/inventory/management/commands/import_legacy.py), og testene i [test_import.py](../../src/inventory/test_import.py).
+De importerte radene lastes inn i databasen én gang, i én transaksjon, og står i endringsloggen med utfører «import» ([0020](../adr/0020-import-loads-database-once.md)). Kategorier sammenlignes uten hensyn til store og små bokstaver, så `laptop` og `LAPTOP` blir én kategori. Hver rad går gjennom modellens validering før den lagres, og sier modellen nei til én rad, lastes ingenting inn. Koden ligger i [import_legacy.py](../../src/inventory/management/commands/import_legacy.py), og testene i [test_import.py](../../src/inventory/test_import.py).
 
 ## Avviste rader
 
