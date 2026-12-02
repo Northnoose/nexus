@@ -6,14 +6,29 @@ from pathlib import Path
 
 from django.conf import settings
 from django.core.management import call_command
+from django.db.models.signals import post_save
 from django.test import TestCase, override_settings
 
 from accounts.models import Department, Location
 from accounts.tests import make_user
-from inventory.models import Category
+from audit.tests import log_rows
+from inventory.models import Category, Equipment
 
 HEADER = "ID,Utstyr,Lokasjon,Ansvarlig,Status\n"
 ATTACHED_EXPORT = settings.LEGACY_RAW_DIR / "equipment-export.csv"
+CHECKED_IN_CLEAN = settings.LEGACY_CLEAN_DIR
+EQUIPMENT_URL = "/admin/inventory/equipment/"
+
+
+def equipment_rows(client, **filters):
+    """The equipment list in the admin, Kassert included, as (legacy ID, category, status, location, assigned, department, note) rows."""
+    response = client.get(EQUIPMENT_URL, {"status": "all", **filters})
+    assert response.status_code == 200, response.status_code
+    return [
+        (e.legacy_id, str(e.category), e.get_status_display(), str(e.location),
+         e.assigned_to.username if e.assigned_to else "", str(e.responsible_department or ""), e.note)
+        for e in response.context["cl"].result_list
+    ]
 
 
 class ImportTestCase(TestCase):
@@ -95,14 +110,36 @@ class AttachedExportTests(ImportTestCase):
         self.assertIn("8 importert, 2 avvist", output)
         self.assertEqual({path.name: path.read_bytes() for path in ATTACHED_EXPORT.parent.iterdir()}, raw_before)
 
-    def test_two_runs_give_equal_files_and_load_nothing_into_the_database(self):
+    def test_it_sees_the_eight_imported_equipment_in_the_admin(self):
+        output = self.run_attached()
+        self.assertIn("Lastet inn i databasen", output)
+        self.client.force_login(make_user("it-admin", "IT"))
+        self.assertEqual(equipment_rows(self.client), [
+            (1001, "Laptop", "I bruk", "Oslo", "erik", "", ""),
+            (1002, "Monitor", "I bruk", "Bergen", "anna", "", ""),
+            (1003, "Printer", "Tilgjengelig", "Trondheim", "", "", "Gammel ID 1003 brukt på to enheter i gammelt register"),
+            (1003, "Laptop", "I bruk", "Oslo", "thomas", "", "Gammel ID 1003 brukt på to enheter i gammelt register"),
+            (1006, "Keyboard", "Tilgjengelig", "Oslo", "", "", ""),
+            (1008, "Laptop", "Kassert", "Bergen", "", "", "Ansvarlig i gammelt register: Anna"),
+            (1009, "Monitor", "I bruk", "Oslo", "erik", "", "Opprinnelig ID -1009"),
+            (1010, "Router", "I bruk", "Trondheim", "", "IT", ""),
+        ])
+
+    def test_two_runs_give_equal_files_and_load_nothing_twice(self):
         self.run_attached()
         first = [(self.clean / name).read_bytes() for name in ("equipment.csv", "rejected-rows.csv")]
-        self.run_attached()
+        (self.clean / "equipment.csv").unlink()
+        output = self.run_attached()
         self.assertEqual([(self.clean / name).read_bytes() for name in ("equipment.csv", "rejected-rows.csv")], first)
+        self.assertIn("8 importert, 2 avvist. Innlastingen i databasen ble hoppet over", output)
         self.client.force_login(make_user("it-admin", "IT"))
-        self.assertNotContains(self.client.get("/admin/inventory/category/"), "Router")
-        self.assertNotContains(self.client.get("/admin/inventory/equipment/"), "Laptop")
+        self.assertEqual(len(equipment_rows(self.client)), 8)
+
+    def test_checked_in_clean_files_are_what_the_command_writes(self):
+        self.run_attached()
+        for name in ("equipment.csv", "rejected-rows.csv"):
+            with self.subTest(name=name):
+                self.assertEqual((CHECKED_IN_CLEAN / name).read_bytes(), (self.clean / name).read_bytes())
 
 
 class RuleTestCase(ImportTestCase):
@@ -254,3 +291,50 @@ class RejectedRowTests(RuleTestCase):
     def test_empty_location_is_unknown(self):
         self.run_import(["1,Laptop,,Erik,Active"])
         self.assertEqual(self.reasons(), {"2": "ukjent lokasjon ''"})
+
+
+class LoadTests(RuleTestCase):
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(make_user("it-admin", "IT"))
+
+    def test_new_category_is_created_with_a_capital_and_existing_ones_are_reused(self):
+        Category.objects.create(name="Laptop")
+        self.run_import(["1,laptop,Oslo,,Available", "2,router,Oslo,IT,Active"])
+        response = self.client.get("/admin/inventory/category/")
+        self.assertEqual([str(c) for c in response.context["cl"].result_list], ["Laptop", "Router"])
+        self.assertEqual(
+            [(row[0], row[1]) for row in equipment_rows(self.client)], [(1, "Laptop"), (2, "Router")]
+        )
+
+    def test_imported_records_are_logged_with_actor_import(self):
+        self.run_import(["1001,router,Oslo,IT,Active"])
+        rows = log_rows(self.client, object_type="utstyr")
+        self.assertIn(("import", "opprettet", "Router #1", "gammel ID", "", "1001"), rows)
+        self.assertIn(("import", "opprettet", "Router #1", "ansvarlig avdeling", "", "IT"), rows)
+        self.assertIn(("import", "opprettet", "Router", "navn", "", "Router"), log_rows(self.client, object_type="kategori"))
+
+    def test_existing_equipment_with_legacy_id_skips_the_load_but_still_writes_the_files(self):
+        self.run_import(["1,Laptop,Oslo,,Available"])
+        output = self.run_import(["2,Monitor,Oslo,,Available"])
+        self.assertIn("1 importert, 0 avvist. Innlastingen i databasen ble hoppet over", output)
+        self.assertEqual([row["gammel_id"] for row in self.equipment()], ["2"])
+        self.assertEqual([row[0] for row in equipment_rows(self.client)], [1])
+
+    def test_equipment_without_legacy_id_does_not_block_the_load(self):
+        Equipment.objects.create(category=Category.objects.create(name="Laptop"), location=self.oslo)
+        output = self.run_import(["1,Laptop,Oslo,,Available"])
+        self.assertIn("Lastet inn i databasen", output)
+        self.assertEqual([row[0] for row in equipment_rows(self.client)], [None, 1])
+
+    def test_a_failure_while_loading_leaves_nothing_in_the_database(self):
+        def fail_on_second(sender, instance, created, **kwargs):
+            if instance.legacy_id == 2:
+                raise RuntimeError("disk full")
+
+        post_save.connect(fail_on_second, sender=Equipment)
+        self.addCleanup(post_save.disconnect, fail_on_second, sender=Equipment)
+        with self.assertRaises(RuntimeError):
+            self.run_import(["1,Laptop,Oslo,,Available", "2,router,Oslo,,Available"])
+        self.assertEqual(equipment_rows(self.client), [])
+        self.assertNotContains(self.client.get("/admin/inventory/category/"), "Laptop")

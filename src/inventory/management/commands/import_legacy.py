@@ -1,12 +1,14 @@
-"""Task C migration: reads the legacy equipment export in data/raw/ and writes data/clean/ by the rules in ADR 0021-0030."""
+"""Task C migration: reads the legacy equipment export in data/raw/, writes data/clean/ by the rules in ADR 0021-0030, and loads the clean rows into the database once (ADR 0020)."""
 import csv
 import re
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError
+from django.db import transaction
 
 from accounts.models import Department, Location
+from audit.actor import IMPORT, acting_as
 from inventory.models import Category, Equipment
 
 User = get_user_model()
@@ -77,7 +79,13 @@ def judge(values, db):
         "tildelt": user.username if user else "",
         "ansvarlig_avdeling": department[0].name if department else "",
     }
-    return {"row": row, "reasons": reasons, "notes": notes, "id": legacy_id}
+    equipment = {
+        "location": location[0] if location else None,
+        "status": status,
+        "assigned_to": user,
+        "responsible_department": department[0] if department else None,
+    }
+    return {"row": row, "equipment": equipment, "reasons": reasons, "notes": notes, "id": legacy_id}
 
 
 def judge_same_ids(judged, export):
@@ -110,11 +118,26 @@ def write_csv(path, columns, rows):
         writer.writerows(rows)
 
 
+def load(judged):
+    """Create the equipment and any new categories in one transaction, logged with actor «import» (ADR 0012, 0020, 0025)."""
+    with transaction.atomic(), acting_as(IMPORT):
+        for result in judged:
+            Equipment.objects.create(
+                category=Category.objects.get_or_create(name=result["row"]["kategori"])[0],
+                legacy_id=result["id"],
+                note="; ".join(result["notes"]),
+                **result["equipment"],
+            )
+
+
 class Command(BaseCommand):
-    help = "Importer utstyrseksporten fra data/raw/ og skriv equipment.csv og rejected-rows.csv til data/clean/."
+    help = (
+        "Importer utstyrseksporten fra data/raw/, skriv equipment.csv og rejected-rows.csv til data/clean/ "
+        "og last utstyret inn i databasen én gang."
+    )
 
     def handle(self, *args, **options):
-        """Read the export, judge every row, and rewrite both CSV files in the clean folder."""
+        """Read the export, judge every row, rewrite both CSV files, and load the clean rows unless already loaded."""
         raw = settings.LEGACY_RAW_DIR / "equipment-export.csv"
         if not raw.exists():
             raise CommandError(f"Fant ikke {raw}")
@@ -130,7 +153,7 @@ class Command(BaseCommand):
         }
         judged = [judge(values, db) for values in export]
         judge_same_ids(judged, export)
-        equipment, rejected = [], []
+        equipment, rejected, accepted = [], [], []
         for line, (result, original) in enumerate(zip(judged, originals), start=2):
             if result["reasons"]:
                 rejected.append({
@@ -138,11 +161,15 @@ class Command(BaseCommand):
                     "grunner": "; ".join(result["reasons"]),
                 })
             else:
+                accepted.append(result)
                 equipment.append({**result["row"], "merknad": "; ".join(result["notes"])})
         clean = settings.LEGACY_CLEAN_DIR
         clean.mkdir(parents=True, exist_ok=True)
         write_csv(clean / "equipment.csv", EQUIPMENT_COLUMNS, equipment)
         write_csv(clean / "rejected-rows.csv", REJECTED_COLUMNS, rejected)
-        self.stdout.write(
-            f"{len(equipment)} importert, {len(rejected)} avvist. Innlastingen i databasen ble hoppet over."
-        )
+        if Equipment.objects.filter(legacy_id__isnull=False).exists():
+            loaded = "Innlastingen i databasen ble hoppet over fordi det allerede finnes utstyr med gammel ID."
+        else:
+            load(accepted)
+            loaded = "Lastet inn i databasen."
+        self.stdout.write(f"{len(equipment)} importert, {len(rejected)} avvist. {loaded}")

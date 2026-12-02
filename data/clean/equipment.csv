@@ -1,0 +1,9 @@
+gammel_id,kategori,lokasjon,status,tildelt,ansvarlig_avdeling,merknad
+1001,Laptop,Oslo,I bruk,erik,,
+1002,Monitor,Bergen,I bruk,anna,,
+1003,Printer,Trondheim,Tilgjengelig,,,Gammel ID 1003 brukt på to enheter i gammelt register
+1003,Laptop,Oslo,I bruk,thomas,,Gammel ID 1003 brukt på to enheter i gammelt register
+1006,Keyboard,Oslo,Tilgjengelig,,,
+1008,Laptop,Bergen,Kassert,,,Ansvarlig i gammelt register: Anna
+1009,Monitor,Oslo,I bruk,erik,,Opprinnelig ID -1009
+1010,Router,Trondheim,I bruk,,IT,
