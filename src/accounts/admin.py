@@ -4,7 +4,7 @@ from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
 from django.contrib.auth.models import Group
 
 from accounts.models import Department, Location, User
-from accounts.roles import ADMIN_ROLES, EMPLOYEE
+from accounts.roles import ADMIN_ROLES, EMPLOYEE, in_own_department, is_department_scoped
 
 
 class NoDeleteAdmin(admin.ModelAdmin):
@@ -30,9 +30,39 @@ class UserAdmin(NoDeleteAdmin, DjangoUserAdmin):
     ]
     readonly_fields = ["last_login", "date_joined"]
 
+    def get_queryset(self, request):
+        """Show Avdelingsleder only the users in their own department (ADR 0014)."""
+        queryset = super().get_queryset(request)
+        if is_department_scoped(request.user):
+            return in_own_department(request.user, queryset, "department")
+        return queryset
+
+    def get_fieldsets(self, request, obj=None):
+        """Leave the department out of Avdelingsleder's add form; the new user joins the manager's department."""
+        fieldsets = super().get_fieldsets(request, obj)
+        if obj is None and is_department_scoped(request.user):
+            return [(name, {**opts, "fields": [f for f in opts["fields"] if f != "department"]})
+                    for name, opts in fieldsets]
+        return fieldsets
+
+    def get_readonly_fields(self, request, obj=None):
+        """Let Avdelingsleder change only name, location, job title, end date and whether the user is active."""
+        readonly = super().get_readonly_fields(request, obj)
+        if obj is not None and is_department_scoped(request.user):
+            return [*readonly, "username", "email", "department", "groups"]
+        return readonly
+
+    def save_model(self, request, obj, form, change):
+        """Put a user Avdelingsleder creates in the manager's own department (ADR 0014)."""
+        if not change and is_department_scoped(request.user):
+            obj.department = request.user.department
+        super().save_model(request, obj, form, change)
+
     def has_change_permission(self, request, obj=None):
-        """Let only a superuser change a superuser or set their password, so IT cannot take the account over."""
+        """Let only a superuser change a superuser, and Avdelingsleder only users who are just Ansatt, so neither can take over an account with more access."""
         if obj is not None and obj.is_superuser and not request.user.is_superuser:
+            return False
+        if obj is not None and is_department_scoped(request.user) and obj.groups.exclude(name=EMPLOYEE).exists():
             return False
         return super().has_change_permission(request, obj)
 

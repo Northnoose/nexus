@@ -1,12 +1,15 @@
 """Admin for categories and equipment: search, filters with Kassert hidden by default, the history from the change log, and no deletion (ADR 0003, 0008, 0011)."""
 from django.contrib import admin
+from django.contrib.auth import get_user_model
 from django.db.models import Q
 
 from accounts.models import Department
+from accounts.roles import in_own_department, is_department_scoped
 from audit.models import AuditEntry
 from inventory.models import Category, Equipment
 
 ALL = "all"
+MANAGER_STATUSES = [Equipment.AVAILABLE, Equipment.IN_USE]
 
 
 class StatusFilter(admin.SimpleListFilter):
@@ -67,6 +70,39 @@ class EquipmentAdmin(admin.ModelAdmin):
         "serial_number", "legacy_id", "note",
         "assigned_to__username", "assigned_to__first_name", "assigned_to__last_name",
     ]
+
+    def get_queryset(self, request):
+        """Show Avdelingsleder only the department's equipment (ADR 0014)."""
+        queryset = super().get_queryset(request)
+        if is_department_scoped(request.user):
+            return in_own_department(request.user, queryset, "assigned_to__department", "responsible_department")
+        return queryset
+
+    def get_readonly_fields(self, request, obj=None):
+        """Leave Avdelingsleder only who holds the equipment, where it is, and its status."""
+        if is_department_scoped(request.user):
+            return ["category", "responsible_department", "serial_number", "note", "legacy_id"]
+        return super().get_readonly_fields(request, obj)
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        """Let Avdelingsleder hand equipment only to the department's active users."""
+        if db_field.name == "assigned_to" and is_department_scoped(request.user):
+            kwargs["queryset"] = in_own_department(
+                request.user, get_user_model().objects.filter(is_active=True), "department"
+            )
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
+
+    def formfield_for_choice_field(self, db_field, request, **kwargs):
+        """Offer Avdelingsleder only Tilgjengelig and I bruk; repair and retirement stay with IT."""
+        if db_field.name == "status" and is_department_scoped(request.user):
+            kwargs["choices"] = [c for c in Equipment.STATUSES if c[0] in MANAGER_STATUSES]
+        return super().formfield_for_choice_field(db_field, request, **kwargs)
+
+    def has_change_permission(self, request, obj=None):
+        """Let Avdelingsleder change equipment only while it is Tilgjengelig or I bruk."""
+        if obj is not None and is_department_scoped(request.user) and obj.status not in MANAGER_STATUSES:
+            return False
+        return super().has_change_permission(request, obj)
 
     def change_view(self, request, object_id, form_url="", extra_context=None):
         """Show the equipment's log entries as its history to everyone who can open the page (ADR 0011)."""

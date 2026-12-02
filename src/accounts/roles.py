@@ -10,7 +10,11 @@ ADMIN_ROLES = [DEPARTMENT_MANAGER, IT, MANAGEMENT]
 
 ROLE_PERMISSIONS = {
     EMPLOYEE: [],
-    DEPARTMENT_MANAGER: ["accounts.view_user", "accounts.add_user", "accounts.change_user"],
+    DEPARTMENT_MANAGER: [
+        "accounts.view_user", "accounts.add_user", "accounts.change_user",
+        "inventory.view_equipment", "inventory.change_equipment",
+        "support.view_ticket", "support.view_comment",
+    ],
     IT: [
         "accounts.view_user", "accounts.add_user", "accounts.change_user",
         "accounts.view_department", "accounts.add_department", "accounts.change_department",
@@ -54,3 +58,20 @@ def has_admin_access(user):
     return user.is_active and (
         user.is_superuser or user.groups.filter(name__in=ADMIN_ROLES).exists()
     )
+
+
+def is_department_scoped(user):
+    """Tell whether the user's admin access stops at their own department: Avdelingsleder without IT and not the superuser (ADR 0014)."""
+    if user.is_superuser:
+        return False
+    roles = set(user.groups.values_list("name", flat=True))
+    return DEPARTMENT_MANAGER in roles and IT not in roles
+
+
+def in_own_department(user, queryset, *lookups):
+    """Keep the rows where any lookup points at the user's department; a manager without a department sees nothing."""
+    wanted = Q(pk__in=[])
+    if user.department_id is not None:
+        for lookup in lookups:
+            wanted |= Q(**{lookup: user.department_id})
+    return queryset.filter(wanted)

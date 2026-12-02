@@ -76,6 +76,13 @@
       {% endfor %}
     </table>
     {% endif %}
+    {% if department_open_tickets is not None %}
+    <h2>Min avdeling</h2>
+    <ul>
+      <li><a href="{% url 'admin:support_ticket_changelist' %}?status__in=new,in_progress,waiting">Åpne henvendelser i avdelingen: {{ department_open_tickets }}</a></li>
+      <li><a href="{% url 'admin:inventory_equipment_changelist' %}">Utstyr i avdelingen: {{ department_equipment }}</a></li>
+    </ul>
+    {% endif %}
     <p><a href="{% url 'admin:index' %}">Administrasjon</a></p>
   </main>
 </body>

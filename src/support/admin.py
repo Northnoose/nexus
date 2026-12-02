@@ -1,6 +1,7 @@
 """Admin for tickets: IT sets handler, priority, equipment, resolution and status, writes comments, and nobody deletes (ADR 0003, 0016, 0018)."""
 from django.contrib import admin
 
+from accounts.roles import in_own_department, is_department_scoped
 from support.models import Comment, Ticket
 
 
@@ -29,6 +30,13 @@ class TicketAdmin(admin.ModelAdmin):
         "equipment", "status", "priority", "handler", "resolution",
     ]
     inlines = [CommentInline]
+
+    def get_queryset(self, request):
+        """Show Avdelingsleder only the tickets reported from their department, by the copy taken at reporting (ADR 0014)."""
+        queryset = super().get_queryset(request)
+        if is_department_scoped(request.user):
+            return in_own_department(request.user, queryset, "department")
+        return queryset
 
     def get_readonly_fields(self, request, obj=None):
         """Department and location are copied from the reporter; once filed, reporter and description stay as reported."""
