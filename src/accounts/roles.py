@@ -15,8 +15,12 @@ ROLE_PERMISSIONS = {
         "accounts.view_user", "accounts.add_user", "accounts.change_user",
         "accounts.view_department", "accounts.add_department", "accounts.change_department",
         "accounts.view_location", "accounts.add_location", "accounts.change_location",
+        "audit.view_auditentry",
     ],
-    MANAGEMENT: ["accounts.view_user", "accounts.view_department", "accounts.view_location"],
+    MANAGEMENT: [
+        "accounts.view_user", "accounts.view_department", "accounts.view_location",
+        "audit.view_auditentry",
+    ],
 }
 
 
