@@ -13,6 +13,27 @@
       {% csrf_token %}
       <button type="submit">Logg ut</button>
     </form>
+    <p><a href="{% url 'report' %}">Meld inn et problem</a></p>
+    <h2>Mine åpne henvendelser</h2>
+    {% if open_tickets %}
+    <ul>
+      {% for ticket in open_tickets %}
+      <li><a href="{% url 'ticket' ticket.pk %}">{{ ticket.description|truncatechars:80 }}</a> – {{ ticket.get_status_display }}, meldt {{ ticket.created|date:"j. F Y" }}</li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p>Du har ingen åpne henvendelser.</p>
+    {% endif %}
+    <h2>Mitt utstyr</h2>
+    {% if my_equipment %}
+    <ul>
+      {% for equipment in my_equipment %}
+      <li>{{ equipment }}{% if equipment.serial_number %} ({{ equipment.serial_number }}){% endif %} – {{ equipment.get_status_display }}</li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p>Du har ikke noe utstyr registrert på deg.</p>
+    {% endif %}
     <p><a href="{% url 'admin:index' %}">Administrasjon</a></p>
   </main>
 </body>
