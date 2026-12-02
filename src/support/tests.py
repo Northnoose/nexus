@@ -48,6 +48,65 @@ class TicketPageTests(ReportTestCase):
         self.assertRedirects(self.client.get(url), f"/login/?next={url}")
 
 
+class ReporterStatusTests(ReportTestCase):
+    def setUp(self):
+        super().setUp()
+        self.url = self.client.post(NEW_URL, {"description": "Skjermen er svart"}).url
+        self.ticket = Ticket.objects.get()
+
+    def set_status(self, status, resolution=""):
+        self.ticket.status, self.ticket.resolution = status, resolution
+        self.ticket.save()
+
+    def status_shown(self):
+        return self.client.get(self.url).context["ticket"].get_status_display()
+
+    def test_a_comment_on_a_ticket_waiting_for_the_reporter_moves_it_to_under_behandling(self):
+        self.set_status(Ticket.WAITING)
+        response = self.client.post(self.url, {"text": "Her er svaret"}, follow=True)
+        self.assertContains(response, "Her er svaret")
+        self.assertContains(response, "<dd>Under behandling</dd>", html=True)
+
+    def test_a_comment_leaves_other_statuses_alone(self):
+        for status in [Ticket.NEW, Ticket.IN_PROGRESS]:
+            with self.subTest(status=status):
+                self.set_status(status)
+                self.client.post(self.url, {"text": "Noe mer"})
+                self.assertEqual(self.client.get(self.url).context["ticket"].status, status)
+
+    def test_an_empty_comment_is_refused(self):
+        response = self.client.post(self.url, {"text": " "})
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("text", response.context["form"].errors)
+
+    def test_the_reporter_reopens_a_resolved_ticket(self):
+        self.assertNotContains(self.client.get(self.url), "Gjenåpne")
+        self.set_status(Ticket.RESOLVED, "Byttet kabel")
+        self.assertContains(self.client.get(self.url), "Gjenåpne")
+        response = self.client.post(self.url, {"reopen": "1"}, follow=True)
+        self.assertContains(response, "<dd>Under behandling</dd>", html=True)
+
+    def test_the_reporter_cannot_change_the_status_in_other_ways(self):
+        for status in [Ticket.NEW, Ticket.IN_PROGRESS, Ticket.WAITING]:
+            with self.subTest(status=status):
+                self.set_status(status)
+                self.client.post(self.url, {"reopen": "1"})
+                self.client.post(self.url, {"status": Ticket.RESOLVED, "resolution": "Fikset selv", "text": "x"})
+                self.assertEqual(
+                    self.client.get(self.url).context["ticket"].status,
+                    Ticket.IN_PROGRESS if status == Ticket.WAITING else status,
+                )
+
+    def test_another_user_cannot_comment_or_reopen(self):
+        self.set_status(Ticket.RESOLVED, "Byttet kabel")
+        self.client.force_login(make_user("ola"))
+        for data in [{"text": "Hei"}, {"reopen": "1"}]:
+            with self.subTest(data=data):
+                self.assertEqual(self.client.post(self.url, data).status_code, 404)
+        self.ticket.refresh_from_db()
+        self.assertEqual(self.ticket.status, Ticket.RESOLVED)
+
+
 class OverviewTests(ReportTestCase):
     def test_overview_shows_the_report_button_my_open_tickets_and_my_equipment(self):
         open_url = self.client.post(NEW_URL, {"description": "Skjermen er svart"}).url

@@ -4,7 +4,7 @@ from django.contrib import messages
 from django.shortcuts import get_object_or_404, redirect, render
 
 from inventory.models import Equipment
-from support.models import Ticket
+from support.models import Comment, Ticket
 
 
 class ReportForm(forms.ModelForm):
@@ -21,6 +21,13 @@ class ReportForm(forms.ModelForm):
         )
 
 
+class CommentForm(forms.ModelForm):
+    class Meta:
+        model = Comment
+        fields = ["text"]
+        labels = {"text": "Ny kommentar"}
+
+
 def report(request):
     """Show the one-field form; on a valid post, file the ticket for the logged-in user and open its page."""
     form = ReportForm(request.POST or None, user=request.user)
@@ -33,7 +40,14 @@ def report(request):
 
 
 def ticket(request, pk):
-    """Show a ticket to its reporter; everyone else gets 404, so its existence is not revealed."""
-    return render(request, "support/ticket.html", {
-        "ticket": get_object_or_404(Ticket, pk=pk, reporter=request.user),
-    })
+    """Show a ticket and its comments to its reporter, who may comment or reopen it; everyone else gets 404, so its existence is not revealed."""
+    ticket = get_object_or_404(Ticket, pk=pk, reporter=request.user)
+    if "reopen" in request.POST:
+        ticket.reopen()
+        return redirect("ticket", pk=pk)
+    form = CommentForm(request.POST or None)
+    if form.is_valid():
+        form.instance.ticket, form.instance.author = ticket, request.user
+        form.save()
+        return redirect("ticket", pk=pk)
+    return render(request, "support/ticket.html", {"ticket": ticket, "form": form})

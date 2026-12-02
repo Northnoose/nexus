@@ -21,6 +21,26 @@
       <dt>Behandler</dt><dd>{% if ticket.handler %}{{ ticket.handler.get_full_name|default:ticket.handler.username }}{% else %}–{% endif %}</dd>
       <dt>Løsning</dt><dd>{{ ticket.resolution|linebreaksbr|default:"–" }}</dd>
     </dl>
+    {% if ticket.status == "resolved" %}
+    <form method="post">
+      {% csrf_token %}
+      <button type="submit" name="reopen" value="1">Gjenåpne henvendelsen</button>
+    </form>
+    {% endif %}
+    <h2>Kommentarer</h2>
+    {% for comment in ticket.comments.all %}
+    <article>
+      <p><strong>{{ comment.author.get_full_name|default:comment.author.username }}</strong>, {{ comment.created }}</p>
+      <p>{{ comment.text|linebreaksbr }}</p>
+    </article>
+    {% empty %}
+    <p>Ingen kommentarer ennå.</p>
+    {% endfor %}
+    <form method="post">
+      {% csrf_token %}
+      {{ form.as_p }}
+      <button type="submit">Send kommentar</button>
+    </form>
     <p><a href="{% url 'overview' %}">Tilbake til oversikten</a></p>
   </main>
 </body>

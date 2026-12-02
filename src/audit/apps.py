@@ -5,7 +5,7 @@ from django.db.models.signals import m2m_changed, post_save, pre_save
 
 AUDITED_MODELS = [
     "accounts.User", "accounts.Department", "accounts.Location",
-    "inventory.Category", "inventory.Equipment", "support.Ticket",
+    "inventory.Category", "inventory.Equipment", "support.Ticket", "support.Comment",
 ]
 
 

@@ -18,11 +18,14 @@ ROLE_PERMISSIONS = {
         "audit.view_auditentry",
         "inventory.view_category", "inventory.add_category", "inventory.change_category",
         "inventory.view_equipment", "inventory.add_equipment", "inventory.change_equipment",
+        "support.view_ticket", "support.add_ticket", "support.change_ticket",
+        "support.view_comment", "support.add_comment",
     ],
     MANAGEMENT: [
         "accounts.view_user", "accounts.view_department", "accounts.view_location",
         "audit.view_auditentry",
         "inventory.view_category", "inventory.view_equipment",
+        "support.view_ticket", "support.view_comment",
     ],
 }
 

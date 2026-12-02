@@ -1,0 +1,195 @@
+"""Handling tickets in the admin as IT and Ledelse use it: the list, the fields IT sets, the status rules, comments, and no deletion (ADR 0016, 0018)."""
+from django.contrib.auth import get_user_model
+from django.test import TestCase
+
+from accounts.models import Department, Location
+from accounts.tests import make_user
+from inventory.models import Category, Equipment
+from support.models import Ticket
+
+LIST_URL = "/admin/support/ticket/"
+
+
+def change_url(ticket):
+    return f"{LIST_URL}{ticket.pk}/change/"
+
+
+class TicketAdminTestCase(TestCase):
+    def setUp(self):
+        self.salg = Department.objects.create(name="Salg")
+        self.drift = Department.objects.create(name="Drift")
+        self.oslo = Location.objects.create(name="Oslo")
+        self.bergen = Location.objects.create(name="Bergen")
+        self.kari = make_user("kari", first_name="Kari", last_name="Nordmann",
+                              department=self.salg, location=self.bergen)
+        self.ola = make_user("ola", department=self.drift, location=self.oslo)
+        self.it = make_user("it", "IT")
+        self.ticket = Ticket.objects.create(reporter=self.kari, description="Skjermen er svart")
+        self.client.force_login(self.it)
+
+    def form(self, ticket=None, **changes):
+        """The admin form data for the ticket as it is stored, with the given changes and no new comment."""
+        ticket = ticket or self.ticket
+        return {
+            "status": ticket.status, "priority": ticket.priority,
+            "handler": ticket.handler_id or "", "equipment": ticket.equipment_id or "",
+            "resolution": ticket.resolution,
+            "comments-TOTAL_FORMS": "1", "comments-INITIAL_FORMS": "0",
+            "comments-MIN_NUM_FORMS": "0", "comments-MAX_NUM_FORMS": "1000",
+            "comments-0-text": "",
+            **changes,
+        }
+
+    def errors(self, response):
+        """The form errors the admin shows, as one list of messages."""
+        form = response.context["adminform"].form
+        return [message for messages in form.errors.values() for message in messages]
+
+
+class ListTests(TicketAdminTestCase):
+    def setUp(self):
+        super().setUp()
+        self.olas = Ticket.objects.create(reporter=self.ola, description="Skriveren virker ikke")
+        self.olas.status, self.olas.priority, self.olas.handler = Ticket.IN_PROGRESS, Ticket.HIGH, self.it
+        self.olas.save()
+
+    def listed(self, **params):
+        """The descriptions the ticket list shows for the given query parameters."""
+        response = self.client.get(LIST_URL, params)
+        self.assertEqual(response.status_code, 200)
+        return {t.description for t in response.context["cl"].result_list}
+
+    def test_it_sees_all_tickets(self):
+        self.assertEqual(self.listed(), {"Skjermen er svart", "Skriveren virker ikke"})
+
+    def test_search_on_description_and_reporter(self):
+        for term, expected in [("skriveren", {"Skriveren virker ikke"}), ("Nordmann", {"Skjermen er svart"})]:
+            with self.subTest(term=term):
+                self.assertEqual(self.listed(q=term), expected)
+
+    def test_filter_on_status_priority_handler_department_and_location(self):
+        for params in [
+            {"status__exact": Ticket.IN_PROGRESS},
+            {"priority__exact": Ticket.HIGH},
+            {"handler__id__exact": self.it.pk},
+            {"department__id__exact": self.drift.pk},
+            {"location__id__exact": self.oslo.pk},
+        ]:
+            with self.subTest(params=params):
+                self.assertEqual(self.listed(**params), {"Skriveren virker ikke"})
+
+
+class HandleTests(TicketAdminTestCase):
+    def test_it_sets_handler_priority_equipment_resolution_and_status(self):
+        laptop = Equipment.objects.create(
+            category=Category.objects.create(name="Laptop"), location=self.bergen, serial_number="SN-1",
+        )
+        response = self.client.post(change_url(self.ticket), self.form(
+            handler=self.it.pk, priority=Ticket.HIGH, equipment=laptop.pk,
+            resolution="Byttet kabel", status=Ticket.RESOLVED,
+        ))
+        self.assertEqual(response.status_code, 302)
+        self.client.force_login(self.kari)
+        page = self.client.get(f"/tickets/{self.ticket.pk}/")
+        for value in ["it", "Høy", str(laptop), "Byttet kabel", "Løst"]:
+            self.assertContains(page, f"<dd>{value}</dd>", html=True)
+
+    def test_only_users_with_the_role_it_can_be_handler(self):
+        response = self.client.post(change_url(self.ticket), self.form(handler=self.ola.pk))
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("handler", response.context["adminform"].form.errors)
+        self.assertEqual(
+            {str(u) for u in response.context["adminform"].form.fields["handler"].queryset}, {"it"},
+        )
+
+    def test_it_moves_the_ticket_between_the_statuses_after_ny(self):
+        for status in [Ticket.IN_PROGRESS, Ticket.WAITING, Ticket.IN_PROGRESS]:
+            with self.subTest(status=status):
+                self.assertEqual(self.client.post(change_url(self.ticket), self.form(status=status)).status_code, 302)
+
+    def test_setting_the_status_back_to_ny_is_refused(self):
+        self.client.post(change_url(self.ticket), self.form(status=Ticket.IN_PROGRESS))
+        response = self.client.post(change_url(self.ticket), self.form(status=Ticket.NEW))
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("En henvendelse kan ikke settes tilbake til Ny.", self.errors(response))
+
+    def test_resolved_without_a_resolution_is_refused(self):
+        response = self.client.post(change_url(self.ticket), self.form(status=Ticket.RESOLVED, resolution=" "))
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("Fyll ut løsningen før henvendelsen settes til Løst.", self.errors(response))
+
+    def test_ny_can_stay_ny_while_it_sets_the_other_fields(self):
+        self.assertEqual(self.client.post(change_url(self.ticket), self.form(priority=Ticket.LOW)).status_code, 302)
+
+    def test_it_registers_a_ticket_on_behalf_of_an_employee(self):
+        response = self.client.post(f"{LIST_URL}add/", {
+            **self.form(), "reporter": self.ola.pk, "description": "Får ikke logget inn",
+        })
+        self.assertEqual(response.status_code, 302)
+        response = self.client.get(LIST_URL, {"q": "logget inn"})
+        self.assertEqual(
+            [(str(t.reporter), str(t.department), str(t.location)) for t in response.context["cl"].result_list],
+            [("ola", "Drift", "Oslo")],
+        )
+
+
+class CommentTests(TicketAdminTestCase):
+    def test_it_and_the_reporter_see_each_others_comments(self):
+        response = self.client.post(change_url(self.ticket), self.form(**{"comments-0-text": "Har du prøvd en annen kabel?"}))
+        self.assertEqual(response.status_code, 302)
+        self.client.force_login(self.kari)
+        self.client.post(f"/tickets/{self.ticket.pk}/", {"text": "Ja, det hjalp ikke"})
+        page = self.client.get(f"/tickets/{self.ticket.pk}/")
+        self.assertContains(page, "Har du prøvd en annen kabel?")
+        self.assertContains(page, "Ja, det hjalp ikke")
+        self.client.force_login(self.it)
+        page = self.client.get(change_url(self.ticket))
+        self.assertContains(page, "Har du prøvd en annen kabel?")
+        self.assertContains(page, "Ja, det hjalp ikke")
+
+
+class NoDeletionTests(TicketAdminTestCase):
+    def test_nobody_can_delete_tickets_or_comments(self):
+        self.client.post(change_url(self.ticket), self.form(**{"comments-0-text": "Første svar"}))
+        comment = self.ticket.comments.get()
+        root = get_user_model().objects.create_superuser(username="root", password="x")
+        for user in [self.it, root]:
+            self.client.force_login(user)
+            with self.subTest(user=user.username):
+                url = f"{LIST_URL}{self.ticket.pk}/delete/"
+                self.assertEqual(self.client.get(url).status_code, 403)
+                self.assertEqual(self.client.post(url, {"post": "yes"}).status_code, 403)
+                self.client.post(LIST_URL, {
+                    "action": "delete_selected", "_selected_action": [self.ticket.pk], "post": "yes",
+                })
+                existing = {
+                    "comments-TOTAL_FORMS": "2", "comments-INITIAL_FORMS": "1",
+                    "comments-0-id": comment.pk, "comments-0-ticket": self.ticket.pk, "comments-1-text": "",
+                }
+                for attempt in [{"comments-0-text": "Endret"}, {"comments-0-DELETE": "on"}]:
+                    self.client.post(change_url(self.ticket), self.form(**existing, **attempt))
+                page = self.client.get(change_url(self.ticket))
+                self.assertEqual(page.status_code, 200)
+                self.assertContains(page, "Første svar")
+                self.assertNotContains(page, "Endret")
+
+
+class ManagementReadOnlyTests(TicketAdminTestCase):
+    def test_ledelse_reads_tickets_and_comments_but_cannot_change_them(self):
+        self.client.post(change_url(self.ticket), self.form(**{"comments-0-text": "Første svar"}))
+        self.client.force_login(make_user("ledelse", "Ledelse"))
+        self.assertContains(self.client.get(LIST_URL), "Skjermen er svart")
+        page = self.client.get(change_url(self.ticket))
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, "Første svar")
+        self.assertNotContains(page, 'name="_save"')
+        self.assertNotContains(page, 'name="comments-0-text"')
+        self.assertEqual(self.client.get(f"{LIST_URL}add/").status_code, 403)
+        response = self.client.post(change_url(self.ticket), self.form(
+            priority=Ticket.HIGH, **{"comments-0-text": "Fra ledelsen"},
+        ))
+        self.assertEqual(response.status_code, 403)
+        self.client.force_login(self.it)
+        page = self.client.get(change_url(self.ticket))
+        self.assertNotContains(page, "Fra ledelsen")
+        self.assertEqual(page.context["original"].priority, Ticket.NORMAL)
