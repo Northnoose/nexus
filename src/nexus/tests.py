@@ -1,4 +1,6 @@
 """The overview page, logging in, and the demo fixture."""
+import re
+
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -161,4 +163,17 @@ class DemoFixtureTests(TestCase):
                 self.assertIsNotNone(user)
                 self.assertTrue(self.client.login(username=user.username, password=DEMO_PASSWORD))
                 self.assertEqual(self.client.get("/admin/", follow=True).status_code, admin_status)
+                self.client.logout()
+
+    def test_every_user_in_the_readme_table_logs_in_with_the_listed_name_role_and_department(self):
+        readme = (settings.REPO_DIR / "README.md").read_text(encoding="utf-8")
+        rows = re.findall(r"^\| `(\w+)` \| (.+?) \| (.+?) \| (.+?) \|$", readme, re.MULTILINE)
+        self.assertEqual(len(rows), 4)
+        for username, name, role, department in rows:
+            with self.subTest(username=username):
+                self.assertTrue(self.client.login(username=username, password=DEMO_PASSWORD))
+                self.assertContains(self.client.get("/"), f"Innlogget som {name}")
+                user = User.objects.get(username=username)
+                self.assertIn(role, user.groups.values_list("name", flat=True))
+                self.assertEqual(user.department.name, department)
                 self.client.logout()
