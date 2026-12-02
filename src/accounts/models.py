@@ -1,6 +1,7 @@
 """The custom user model with department, location, job title and end date, plus Department and Location."""
 from django.contrib.auth.models import AbstractUser
 from django.db import models
+from django.utils import timezone
 
 
 class Department(models.Model):
@@ -40,3 +41,9 @@ class User(AbstractUser):
     class Meta(AbstractUser.Meta):
         verbose_name = "bruker"
         verbose_name_plural = "brukere"
+
+    def save(self, *args, **kwargs):
+        """Date a deactivation today when no end date was given (ADR 0013)."""
+        if not self.is_active and self.end_date is None:
+            self.end_date = timezone.localdate()
+        super().save(*args, **kwargs)

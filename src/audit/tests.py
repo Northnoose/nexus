@@ -114,7 +114,7 @@ class AdminChangeTests(TestCase):
         data = {
             "username": "ola", "first_name": "Ola", "last_name": "Hansen", "email": "",
             "is_active": "on", "date_joined_0": "05.01.2026", "date_joined_1": "09:00:00",
-            "groups": list(Group.objects.filter(name__in=roles).values_list("pk", flat=True)),
+            "groups": list(Group.objects.filter(name__in=roles).exclude(name="Ansatt").values_list("pk", flat=True)),
             **changes,
         }
         response = self.client.post(f"/admin/accounts/user/{self.ola.pk}/change/", data)
