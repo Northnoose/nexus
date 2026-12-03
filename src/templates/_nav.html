@@ -1,0 +1,25 @@
+{% with here=request.resolver_match.url_name %}
+<nav class="nav" aria-label="{{ nav_label }}">
+  <a href="{% url 'overview' %}"{% if here == "overview" %} aria-current="page"{% endif %}><svg class="i" aria-hidden="true"><use href="#i-grid"/></svg>Oversikt</a>
+  <a href="{% url 'report' %}"{% if here == "report" %} aria-current="page"{% endif %}><svg class="i" aria-hidden="true"><use href="#i-report"/></svg>Meld inn et problem</a>
+  {% if admin_access %}
+  <a class="nav-label" href="{% url 'admin:index' %}">Administrasjon</a>
+  {% for destination in admin_destinations %}
+  <a href="{{ destination.url }}"><svg class="i" aria-hidden="true"><use href="#{{ destination.icon }}"/></svg>{{ destination.label }}</a>
+  {% endfor %}
+  {% endif %}
+</nav>
+<div class="user">
+  <div>
+    <p class="user-name">{{ user.display_name }}</p>
+    <p class="user-role">{{ role_label }}{% if user.department %} · {{ user.department }}{% endif %}{% if user.location %}, {{ user.location }}{% endif %}</p>
+  </div>
+  <div class="user-actions">
+    <a href="{% url 'password_change' %}"{% if here == "password_change" %} aria-current="page"{% endif %}><svg class="i" aria-hidden="true"><use href="#i-key"/></svg>Bytt passord</a>
+    <form method="post" action="{% url 'logout' %}">
+      {% csrf_token %}
+      <button type="submit"><svg class="i" aria-hidden="true"><use href="#i-logout"/></svg>Logg ut</button>
+    </form>
+  </div>
+</div>
+{% endwith %}

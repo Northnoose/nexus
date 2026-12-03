@@ -1,32 +1,27 @@
-<!doctype html>
-<html lang="nb">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Nexus – {{ ticket }}</title>
-</head>
-<body>
-  <main>
-    {% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}
-    <h1>{{ ticket }}</h1>
-    <dl>
-      <dt>Hva er problemet?</dt><dd>{{ ticket.description|linebreaksbr }}</dd>
-      <dt>Utstyr</dt><dd>{{ ticket.equipment|default:"–" }}</dd>
-      <dt>Melder</dt><dd>{{ ticket.reporter.display_name }}</dd>
-      <dt>Opprettet</dt><dd>{{ ticket.created }}</dd>
-      <dt>Avdeling</dt><dd>{{ ticket.department|default:"–" }}</dd>
-      <dt>Lokasjon</dt><dd>{{ ticket.location|default:"–" }}</dd>
-      <dt>Status</dt><dd>{{ ticket.get_status_display }}</dd>
-      <dt>Prioritet</dt><dd>{{ ticket.get_priority_display }}</dd>
-      <dt>Behandler</dt><dd>{% if ticket.handler %}{{ ticket.handler.display_name }}{% else %}–{% endif %}</dd>
-      <dt>Løsning</dt><dd>{{ ticket.resolution|linebreaksbr|default:"–" }}</dd>
-    </dl>
-    {% if ticket.status == "resolved" %}
-    <form method="post">
-      {% csrf_token %}
-      <button type="submit" name="reopen" value="1">Gjenåpne henvendelsen</button>
-    </form>
-    {% endif %}
+{% extends "base.html" %}
+{% block title %}{{ ticket }}{% endblock %}
+{% block content %}
+<div class="page-head"><h1>{{ ticket }}</h1></div>
+<div class="flow">
+  <dl>
+    <dt>Hva er problemet?</dt><dd>{{ ticket.description|linebreaksbr }}</dd>
+    <dt>Utstyr</dt><dd>{{ ticket.equipment|default:"–" }}</dd>
+    <dt>Melder</dt><dd>{{ ticket.reporter.display_name }}</dd>
+    <dt>Opprettet</dt><dd>{{ ticket.created }}</dd>
+    <dt>Avdeling</dt><dd>{{ ticket.department|default:"–" }}</dd>
+    <dt>Lokasjon</dt><dd>{{ ticket.location|default:"–" }}</dd>
+    <dt>Status</dt><dd>{{ ticket.get_status_display }}</dd>
+    <dt>Prioritet</dt><dd>{{ ticket.get_priority_display }}</dd>
+    <dt>Behandler</dt><dd>{% if ticket.handler %}{{ ticket.handler.display_name }}{% else %}–{% endif %}</dd>
+    <dt>Løsning</dt><dd>{{ ticket.resolution|linebreaksbr|default:"–" }}</dd>
+  </dl>
+  {% if ticket.status == "resolved" %}
+  <form method="post">
+    {% csrf_token %}
+    <button class="btn btn-secondary" type="submit" name="reopen" value="1">Gjenåpne henvendelsen</button>
+  </form>
+  {% endif %}
+  <section>
     <h2>Kommentarer</h2>
     {% for comment in ticket.comments.all %}
     <article>
@@ -34,18 +29,17 @@
       <p>{{ comment.text|linebreaksbr }}</p>
     </article>
     {% empty %}
-    <p>Ingen kommentarer ennå.</p>
+    <p class="muted">Ingen kommentarer ennå.</p>
     {% endfor %}
     {% if form is not None %}
-    <form method="post">
+    <form method="post" class="form narrow" novalidate>
       {% csrf_token %}
-      {{ form.as_p }}
-      <button type="submit">Send kommentar</button>
+      {{ form }}
+      <div class="form-actions"><button class="btn btn-primary" type="submit">Send kommentar</button></div>
     </form>
     {% else %}
     <p>Henvendelsen er løst. Gjenåpne den for å skrive en kommentar.</p>
     {% endif %}
-    <p><a href="{% url 'overview' %}">Tilbake til oversikten</a></p>
-  </main>
-</body>
-</html>
+  </section>
+</div>
+{% endblock %}

@@ -31,6 +31,19 @@ class OverviewTests(TestCase):
         self.client.force_login(make_user("it", "IT"))
         self.assertIn("/admin/", page_links(self.client.get("/")))
 
+    def test_the_side_menu_offers_admin_destinations_only_to_roles_that_work_there(self):
+        destinations = {"/admin/support/ticket/", "/admin/inventory/equipment/", "/admin/accounts/user/",
+                        "/admin/audit/auditentry/"}
+        for role, expected in [
+            ("Ansatt", set()),
+            ("Ledelse", set()),
+            ("Avdelingsleder", destinations - {"/admin/audit/auditentry/"}),
+            ("IT", destinations),
+        ]:
+            with self.subTest(role=role):
+                self.client.force_login(make_user(f"menu-{role}", role))
+                self.assertEqual(page_links(self.client.get("/")) & destinations, expected)
+
     def test_logging_in_lands_on_the_overview(self):
         User.objects.create_user(username="kari", password="hemmelig-123")
         response = self.client.post("/login/", {"username": "kari", "password": "hemmelig-123"})

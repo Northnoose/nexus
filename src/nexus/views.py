@@ -3,18 +3,17 @@ from django.db.models import Count
 from django.shortcuts import render
 
 from accounts.models import Location
-from accounts.roles import DEPARTMENT_MANAGER, IT, MANAGEMENT, has_admin_access, in_own_department
+from accounts.roles import DEPARTMENT_MANAGER, IT, MANAGEMENT, in_own_department
 from audit.models import AuditEntry
 from inventory.models import Equipment
 from support.models import Ticket
 
 
 def overview(request):
-    """Render the overview: the report button, all own tickets with their status and own equipment for everyone, the admin link for the roles that may enter it, organisation figures for IT and Ledelse, and the department's counts for Avdelingsleder (ADR 0019)."""
+    """Render the overview: the report button, all own tickets with their status and own equipment for everyone, organisation figures for IT and Ledelse, and the department's counts for Avdelingsleder (ADR 0019)."""
     context = {
         "my_tickets": request.user.tickets.all(),
         "my_equipment": request.user.equipment.select_related("category"),
-        "admin_access": has_admin_access(request.user),
     }
     roles = request.user.role_names()
     if roles & {IT, MANAGEMENT}:

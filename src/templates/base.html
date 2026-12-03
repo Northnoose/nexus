@@ -1,0 +1,33 @@
+{% load static %}<!doctype html>
+<html lang="nb">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% for message in messages %}{{ message }} – {% endfor %}{% if form.errors %}Feil: {% endif %}{% block title %}{% endblock %} – Nexus</title>
+  <link rel="icon" href="{% static 'nexus/favicon.svg' %}" type="image/svg+xml">
+  <link rel="stylesheet" href="{% static 'nexus/nexus.css' %}">
+</head>
+<body>
+{% include "_sprite.svg" %}
+{% block frame %}
+<a class="skip" href="#innhold">Hopp til innholdet</a>
+<header class="mbar">
+  <a class="brand" href="{% url 'overview' %}"><svg aria-hidden="true"><use href="#i-mark"/></svg>Nexus</a>
+  <details class="menu">
+    <summary><svg class="i" aria-hidden="true"><use href="#i-menu"/></svg>Meny</summary>
+    <div class="menu-panel">{% include "_nav.html" with nav_label="Hovedmeny" %}</div>
+  </details>
+</header>
+<div class="app">
+  <aside class="rail">
+    <a class="brand" href="{% url 'overview' %}"><svg aria-hidden="true"><use href="#i-mark"/></svg>Nexus</a>
+    {% include "_nav.html" with nav_label="Hovedmeny" %}
+  </aside>
+  <main class="main" id="innhold" tabindex="-1">
+    {% include "_messages.html" %}
+    {% block content %}{% endblock %}
+  </main>
+</div>
+{% endblock %}
+</body>
+</html>

@@ -1,19 +1,15 @@
-<!doctype html>
-<html lang="nb">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Nexus – logg inn</title>
-</head>
-<body>
-  <main>
+{% extends "base.html" %}
+{% block title %}Logg inn{% endblock %}
+{% block frame %}
+<main class="auth" id="innhold">
+  <div class="auth-card">
     <h1>Logg inn</h1>
-    <form method="post">
+    <form method="post" class="form panel panel-body" novalidate>
       {% csrf_token %}
-      {{ form.as_p }}
+      {{ form }}
       <input type="hidden" name="next" value="{{ next }}">
-      <button type="submit">Logg inn</button>
+      <button class="btn btn-primary btn-lg" type="submit">Logg inn</button>
     </form>
-  </main>
-</body>
-</html>
+  </div>
+</main>
+{% endblock %}
