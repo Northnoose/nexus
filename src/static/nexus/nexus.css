@@ -374,6 +374,12 @@ table.data { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
   .path li + li::before { display: none; }
 }
 
+/* Error pages */
+.error-page { display: grid; gap: var(--s-3); max-width: 60ch; padding-top: var(--s-8); }
+.error-code { font-size: var(--fs-num); font-weight: 500; color: var(--ink-3); font-variant-numeric: tabular-nums; line-height: 1; }
+.error-page .btn { margin-top: var(--s-2); }
+.auth .error-page { padding-top: 0; }
+
 /* Sign-in page */
 .auth { min-height: 100vh; display: grid; place-items: center; padding: var(--s-6) var(--s-4); }
 .auth-card { width: min(100%, 400px); display: grid; gap: var(--s-5); }

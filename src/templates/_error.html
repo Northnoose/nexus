@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% load static %}
+{% block frame %}{% if user.is_authenticated %}{{ block.super }}{% else %}
+<main class="auth" id="innhold">
+  <div class="auth-card">
+    <div class="auth-brand"><img src="{% static 'nexus/favicon.svg' %}" alt="" width="40" height="40"><p><strong>Nexus</strong>IT-utstyr og henvendelser</p></div>
+    {% block content %}{% endblock %}
+  </div>
+</main>
+{% endif %}{% endblock %}

@@ -1,0 +1,10 @@
+{% extends "_error.html" %}
+{% block title %}Ingen tilgang{% endblock %}
+{% block content %}
+<div class="error-page">
+  <p class="error-code">403</p>
+  <h1>Du har ikke tilgang til denne siden</h1>
+  <p class="lead">Rollen din gir ikke tilgang hit. Trenger du tilgang, spør lederen din eller IT.</p>
+  <p><a class="btn btn-primary" href="{% url 'overview' %}">Til oversikten</a></p>
+</div>
+{% endblock %}

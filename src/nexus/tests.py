@@ -3,7 +3,8 @@ import re
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import RequestFactory, TestCase
+from django.views.defaults import server_error
 
 from accounts.models import Department, Location
 from accounts.tests import make_user
@@ -275,3 +276,32 @@ class DemoFixtureTests(TestCase):
                 self.assertIn(role, user.groups.values_list("name", flat=True))
                 self.assertEqual(user.department.name, department)
                 self.client.logout()
+
+
+class ErrorPageTests(TestCase):
+    def test_a_missing_page_is_explained_in_norwegian_inside_the_frame(self):
+        self.client.force_login(make_user("kari", first_name="Kari", last_name="Nordmann"))
+        response = self.client.get("/tickets/99999/")
+        self.assertEqual(response.status_code, 404)
+        text = page_text(response)
+        for shown in ["Vi finner ikke denne siden", "Til oversikten", "Kari Nordmann"]:
+            with self.subTest(shown=shown):
+                self.assertIn(shown, text)
+        self.assertIn("/", page_links(response))
+
+    def test_a_visitor_who_is_not_logged_in_gets_the_page_without_the_menu(self):
+        response = self.client.get("/finnes-ikke/")
+        self.assertEqual(response.status_code, 404)
+        self.assertIn("Vi finner ikke denne siden", page_text(response))
+        self.assertNotIn("Logg ut", page_text(response))
+
+    def test_a_refused_role_is_told_in_norwegian(self):
+        self.client.force_login(make_user("kari"))
+        response = self.client.get("/admin/", follow=True)
+        self.assertEqual(response.status_code, 403)
+        self.assertIn("Du har ikke tilgang til denne siden", page_text(response))
+
+    def test_a_server_error_has_a_norwegian_page_that_needs_no_context(self):
+        response = server_error(RequestFactory().get("/"))
+        self.assertEqual(response.status_code, 500)
+        self.assertIn("Noe gikk galt hos oss", page_text(response))

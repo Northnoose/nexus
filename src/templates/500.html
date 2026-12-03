@@ -1,0 +1,23 @@
+{% load static %}<!doctype html>
+<html lang="nb">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Noe gikk galt – Nexus</title>
+  <link rel="icon" href="{% static 'nexus/favicon.svg' %}" type="image/svg+xml">
+  <link rel="stylesheet" href="{% static 'nexus/nexus.css' %}">
+</head>
+<body>
+<main class="auth" id="innhold">
+  <div class="auth-card">
+    <div class="auth-brand"><img src="{% static 'nexus/favicon.svg' %}" alt="" width="40" height="40"><p><strong>Nexus</strong>IT-utstyr og henvendelser</p></div>
+    <div class="error-page">
+    <p class="error-code">500</p>
+    <h1>Noe gikk galt hos oss</h1>
+    <p class="lead">Feilen er ikke din. Prøv igjen om litt. Skjer det igjen, si fra til IT og fortell hva du holdt på med.</p>
+    <p><a class="btn btn-primary" href="/">Til oversikten</a></p>
+    </div>
+  </div>
+</main>
+</body>
+</html>

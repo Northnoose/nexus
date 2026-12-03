@@ -1,0 +1,10 @@
+{% extends "_error.html" %}
+{% block title %}Fant ikke siden{% endblock %}
+{% block content %}
+<div class="error-page">
+  <p class="error-code">404</p>
+  <h1>Vi finner ikke denne siden</h1>
+  <p class="lead">Den finnes ikke, eller du har ikke tilgang til den. Kom du hit fra en lenke i Nexus, si fra til IT.</p>
+  <p><a class="btn btn-primary" href="{% url 'overview' %}">Til oversikten</a></p>
+</div>
+{% endblock %}
