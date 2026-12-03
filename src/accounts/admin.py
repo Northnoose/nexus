@@ -58,6 +58,14 @@ class NexusUserChangeForm(UserChangeForm):
             raise ValidationError("En bruker kan ikke ha både rollen Avdelingsleder og rollen Ledelse uten også rollen IT.")
         return groups
 
+    def clean(self):
+        """Refuse Avdelingsleder without a department unless IT is also given: the manager would see nobody, and the users they create would vanish from their list (ADR 0036)."""
+        cleaned = super().clean()
+        names = {group.name for group in cleaned.get("groups", [])}
+        if DEPARTMENT_MANAGER in names and IT not in names and "department" in cleaned and cleaned["department"] is None:
+            self.add_error("department", "En bruker med rollen Avdelingsleder må ha en avdeling.")
+        return cleaned
+
 
 @admin.register(User)
 class UserAdmin(NoDeleteAdmin, DjangoUserAdmin):

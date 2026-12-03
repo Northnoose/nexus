@@ -83,6 +83,17 @@ class RoleAssignmentTests(TestCase):
         self.assertContains(response, "En bruker kan ikke ha både rollen Avdelingsleder og rollen Ledelse uten også rollen IT.")
         self.assertEqual(set(self.ola.groups.values_list("name", flat=True)), {"Ansatt"})
 
+    def test_avdelingsleder_needs_a_department(self):
+        manager = Group.objects.get(name="Avdelingsleder")
+        response = self.client.post(self.url, change_form(self.ola, groups=[manager.pk]))
+        self.assertContains(response, "En bruker med rollen Avdelingsleder må ha en avdeling.")
+        self.assertEqual(set(self.ola.groups.values_list("name", flat=True)), {"Ansatt"})
+
+        sales = Department.objects.create(name="Salg")
+        response = self.client.post(self.url, change_form(self.ola, groups=[manager.pk], department=sales.pk))
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(self.ola.groups.filter(name="Avdelingsleder").exists())
+
     def test_the_admin_calls_them_roles_not_groups(self):
         for viewer in [self.it, make_user("leder", "Ledelse")]:
             with self.subTest(viewer=viewer.username):

@@ -22,11 +22,11 @@ Alle roller har Ansatt sine rettigheter i tillegg til sine egne.
 | Rolle | Utstyr | Henvendelser | Brukere | Endringslogg |
 |---|---|---|---|---|
 | Ansatt | Ser eget | Melder, ser egne, kommenterer, gjenåpner | Ingen | Ingen |
-| Avdelingsleder | Ser avdelingens, flytter det og tar det tilbake på lager | Ser avdelingens | Oppretter med startpassord, endrer navn, lokasjon og stillingstittel, og deaktiverer i egen avdeling | Ingen tilgang til loggen, men ser historikken på avdelingens utstyr |
+| Avdelingsleder | Ser avdelingens, flytter det og tar det tilbake på lager. Utstyr som tas tilbake på lager uten ansvarlig avdeling, er ikke lenger avdelingens og forsvinner fra listen | Ser avdelingens | Oppretter med startpassord, endrer navn, lokasjon og stillingstittel, og deaktiverer i egen avdeling | Ingen tilgang til loggen, men ser historikken på avdelingens utstyr |
 | IT | Alt unntatt sletting | Alt unntatt sletting | Oppretter, endrer, deaktiverer, tildeler roller | Les |
 | Ledelse | Les alt | Les alt | Les alt | Les |
 
-Ingen rolle kan slette ([0003](../adr/0003-retire-never-delete.md)). Rollene og rettighetene er begrunnet i [0005](../adr/0005-four-roles.md), [0014](../adr/0014-department-manager-scope.md) og [0015](../adr/0015-role-permissions.md).
+Ingen rolle kan slette ([0003](../adr/0003-retire-never-delete.md)). Rollene og rettighetene er begrunnet i [0005](../adr/0005-four-roles.md), [0014](../adr/0014-department-manager-scope.md) og [0015](../adr/0015-role-permissions.md). Avdelingsleder må ha en avdeling ([0036](../adr/0036-department-manager-needs-a-department.md)).
 
 ## Designvalg
 
@@ -58,3 +58,4 @@ Skrevet etter at prototypen var bygget, etter en gjennomgang mot oppgaven:
 - [0033](../adr/0033-department-manager-and-management-not-combined.md) Avdelingsleder og Ledelse gis ikke sammen
 - [0034](../adr/0034-import-writes-files-only-with-the-load.md) Importen skriver filene bare sammen med innlastingen
 - [0035](../adr/0035-grouped-events-on-the-overview.md) Oversiktssiden viser hendelser, ikke enkeltrader fra loggen
+- [0036](../adr/0036-department-manager-needs-a-department.md) Avdelingsleder må ha en avdeling

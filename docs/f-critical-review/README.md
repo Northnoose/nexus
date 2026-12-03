@@ -25,7 +25,7 @@ Regler for passordstyrke og siden «Bytt passord» kom først inn etter en gjenn
 
 ## 3. Hvilke alternative løsninger vurderte du?
 
-Elleve av beslutningene i [docs/adr](../adr) har en egen del om alternativene som ble vurdert, og noen nevner dem i selve teksten. De viktigste:
+Sytten av beslutningene i [docs/adr](../adr) har en egen del om alternativene som ble vurdert, og noen nevner dem i selve teksten. De viktigste:
 
 | Alternativ | Hvorfor det ble valgt bort | Beslutning |
 |---|---|---|
@@ -66,7 +66,7 @@ I denne rekkefølgen. De første punktene lukker svakhetene i spørsmål 1 og 5 
 
 1. **Passord.** Krav om nytt passord etter startpassordet og en sperre etter mange mislykkede innlogginger. Felles innlogging med tofaktor (SSO med MFA) er bedre på sikt, men krever en identitetsløsning i Nexus ([Oppgave E](../e-production/README.md)).
 2. **Innstillinger for drift.** `STATIC_ROOT`, HTTPS, sikre informasjonskapsler, `LOGGING` og en applikasjonsserver i stedet for utviklingsserveren, til `python manage.py check --deploy` ikke gir advarsler. I tillegg sikkerhetskopi av databasen hver natt, med en prøve på gjenoppretting.
-3. **Automatisk testkjøring** ved hver endring. De 152 testene kjøres i dag bare for hånd.
+3. **Automatisk testkjøring** ved hver endring. De 185 testene kjøres i dag bare for hånd.
 4. **En daglig jobb som deaktiverer brukere med passert sluttdato** ([0013](../adr/0013-deactivate-users.md)).
 
 Uken ville jeg ikke brukt på en egen tabell for tildelinger ([0011](../adr/0011-audit-log-is-the-history.md)) eller et API. De trengs først når økonomi ber om rapporter, eller når andre systemer skal kobles på ([Oppgave E](../e-production/README.md)).
@@ -76,9 +76,9 @@ Uken ville jeg ikke brukt på en egen tabell for tildelinger ([0011](../adr/0011
 En ny utvikler kan starte uten meg, i denne rekkefølgen:
 
 1. **Kjøre løsningen.** [README.md](../../README.md#kjør-prototypen) har kommandoene og én demobruker per rolle. En test sjekker at hver demobruker i README.md logger inn med demopassordet og har navnet, rollen og avdelingen som står der ([tests.py](../../src/nexus/tests.py)).
-2. **Forstå hvorfor.** De 30 beslutningene i [docs/adr](../adr) har begrunnelsen, og elleve av dem har også alternativene som ble vurdert. Begrepene står i [GLOSSARY.md](../../GLOSSARY.md), og svarene fra oppdragsgiver i [avklaringene](../a-analysis/clarifications.md). [Oppgave B](../b-prototype/README.md) viser hvordan hvert krav er løst, og hvor koden ligger.
+2. **Forstå hvorfor.** De 36 beslutningene i [docs/adr](../adr) har begrunnelsen, og sytten av dem har også alternativene som ble vurdert. Begrepene står i [GLOSSARY.md](../../GLOSSARY.md), og svarene fra oppdragsgiver i [avklaringene](../a-analysis/clarifications.md). [Oppgave B](../b-prototype/README.md) viser hvordan hvert krav er løst, og hvor koden ligger.
 3. **Finne fram i koden.** Løsningen har fire apper: `accounts` for brukere, avdelinger, lokasjoner og roller, `audit` for endringsloggen, `inventory` for utstyr, kategorier og importen, og `support` for henvendelser og kommentarer. `nexus` har innstillingene, adressene og oversiktssiden. Rettighetene per rolle står ett sted, i `ROLE_PERMISSIONS` i [roles.py](../../src/accounts/roles.py). Utenom migreringene starter hver kodefil i appene med en kort beskrivelse, og mange funksjoner viser til beslutningen de følger.
-4. **Følge historikken.** Funksjonene er lagt inn i commits nummerert fra 01 til 10, dokumentasjonen for Oppgave B og C i 11, og rettinger i egne commits. [Arbeidsloggen](../work-log.md) sier hva som ble gjort, hvorfor og i hvilken commit.
-5. **Endre trygt.** `DJANGO_DEBUG=1 python manage.py test` i `src` kjører 152 tester. En test sjekker også at de rensede filene i `data/clean/` stemmer med det importen skriver.
+4. **Følge historikken.** Funksjonene er lagt inn i commits merket 01 til 10 etter nummeret saken hadde i planen. De ble bygget i en annen rekkefølge enn numrene: 01, 02, 06, 03, 04, 09, 10, 05, 08 og 07. Dokumentasjonen for Oppgave B og C ligger i 11, og rettinger og senere endringer i egne commits. [Arbeidsloggen](../work-log.md) sier hva som ble gjort, hvorfor og i hvilken commit.
+5. **Endre trygt.** `DJANGO_DEBUG=1 python manage.py test` i `src` kjører 185 tester. En test sjekker også at de rensede filene i `data/clean/` stemmer med det importen skriver.
 
 Det som gjør overtakelsen vanskeligere: Koden og kommentarene er på engelsk, mens grensesnittet og dokumentasjonen er på norsk. Testene kjøres ikke automatisk. Alle commits har samme forfatter, så ingen andre kjenner koden ennå.

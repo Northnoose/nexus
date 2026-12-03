@@ -61,7 +61,7 @@ class Ticket(models.Model):
             raise ValidationError({"resolution": "Fyll ut løsningen før henvendelsen settes til Løst."})
 
     def save(self, *args, **kwargs):
-        """Copy the reporter's department and location on creation, so later moves leave the ticket where it was reported (spec: Henvendelser)."""
+        """Copy the reporter's department and location on creation, so later moves leave the ticket where it was reported (ADR 0017)."""
         if self._state.adding:
             self.department = self.reporter.department
             self.location = self.reporter.location

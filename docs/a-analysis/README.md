@@ -53,7 +53,7 @@ Innspillene er behandlet som behov, ikke som endelige krav, slik oppgaven sier.
 
 ## Løsningsforslag
 
-Løsningen er en nettbasert prototype i Django 5.2 med SQLite ([0001](../adr/0001-django-and-sqlite.md)). Django gir innlogging, roller, tilgangskontroll og et administrasjonsgrensesnitt ferdig. Tiden går derfor til Nexus' behov og ikke til infrastruktur. SQLite krever ingen databaseserver og er nok for 120 ansatte. Modellene kan flyttes til PostgreSQL når løsningen skal i drift. Et ferdig verktøy for IT-drift er et reelt alternativ for Nexus, men oppgaven ber om en prototype jeg utvikler selv.
+Løsningen er en nettbasert prototype i Django 5.2 med SQLite ([0001](../adr/0001-django-and-sqlite.md)). Django gir innlogging, roller, tilgangskontroll og et administrasjonsgrensesnitt ferdig. Tiden går derfor til Nexus' behov og ikke til infrastruktur. SQLite krever ingen databaseserver og er nok for 120 ansatte. Modellene kan flyttes til PostgreSQL når løsningen skal i drift. Et ferdig verktøy for IT-drift er et reelt alternativ for Nexus, men oppgaven ber om en prototype jeg utvikler selv. Valget av Django var tatt før arbeidet startet. Derfor ligger Django-skjelettet allerede i den første commiten, og [0001](../adr/0001-django-and-sqlite.md) skriver ned begrunnelsen senere samme dag.
 
 Løsningen dekker tre områder:
 
