@@ -1,92 +1,20 @@
 {% extends "base.html" %}
 {% block title %}Oversikt{% endblock %}
 {% block content %}
-<div class="page-head"><h1>Oversikt</h1></div>
-<div class="flow">
-  <section>
-    <h2>Mine henvendelser</h2>
-    {% if my_tickets %}
-    <ul>
-      {% for ticket in my_tickets %}
-      <li><a href="{% url 'ticket' ticket.pk %}">{{ ticket.description|truncatechars:80 }}</a> – {{ ticket.get_status_display }}, meldt {{ ticket.created|date:"j. F Y" }}</li>
-      {% endfor %}
-    </ul>
-    {% else %}
-    <p>Du har ingen henvendelser.</p>
-    {% endif %}
-  </section>
-  <section>
-    <h2>Mitt utstyr</h2>
-    {% if my_equipment %}
-    <ul>
-      {% for equipment in my_equipment %}
-      <li>{{ equipment }}{% if equipment.serial_number %} ({{ equipment.serial_number }}){% endif %} – {{ equipment.get_status_display }}</li>
-      {% endfor %}
-    </ul>
-    {% else %}
-    <p>Du har ikke noe utstyr registrert på deg.</p>
-    {% endif %}
-  </section>
+<div class="topbar">
+  <h1>Oversikt</h1>
+  <a class="btn btn-primary" href="{% url 'report' %}">Meld inn et problem</a>
+</div>
+<div class="stack">
   {% if organisation %}
-  <section>
-    <h2>Åpne henvendelser per status</h2>
-    <div class="table-wrap"><table>
-      {% for status, label, count in organisation.tickets_per_status %}
-      <tr><th>{% if links %}<a href="{% url 'admin:support_ticket_changelist' %}?status__exact={{ status }}">{{ label }}</a>{% else %}{{ label }}{% endif %}</th><td>{{ count }}</td></tr>
-      {% endfor %}
-    </table></div>
-  </section>
-  <section>
-    <h2>Nye henvendelser uten behandler</h2>
-    {% if organisation.unhandled_tickets %}
-    <ul>
-      {% for ticket in organisation.unhandled_tickets %}
-      <li>{% if links %}<a href="{% url 'admin:support_ticket_change' ticket.pk %}">{% endif %}{{ ticket }}: {{ ticket.description|truncatechars:80 }}{% if links %}</a>{% endif %}</li>
-      {% endfor %}
-    </ul>
-    {% else %}
-    <p>Ingen nye henvendelser venter på behandler.</p>
-    {% endif %}
-  </section>
-  <section>
-    <h2>Utstyr per status og lokasjon</h2>
-    <div class="table-wrap"><table>
-      <tr><th>Lokasjon</th>{% for label in organisation.equipment_statuses %}<th>{{ label }}</th>{% endfor %}</tr>
-      {% for location, counts in organisation.equipment_per_location %}
-      <tr><th>{{ location }}</th>{% for count in counts %}<td>{{ count }}</td>{% endfor %}</tr>
-      {% endfor %}
-    </table></div>
-  </section>
-  <section>
-    <h2>Utstyr hos deaktiverte brukere</h2>
-    {% if organisation.deactivated_holders_equipment %}
-    <ul>
-      {% for equipment in organisation.deactivated_holders_equipment %}
-      <li>{% if links %}<a href="{% url 'admin:inventory_equipment_change' equipment.pk %}">{% endif %}{{ equipment }}{% if equipment.serial_number %} ({{ equipment.serial_number }}){% endif %}{% if links %}</a>{% endif %} hos {{ equipment.assigned_to.display_name }}</li>
-      {% endfor %}
-    </ul>
-    {% else %}
-    <p>Ingen deaktiverte brukere har utstyr.</p>
-    {% endif %}
-  </section>
-  <section>
-    <h2>De ti siste endringene</h2>
-    <div class="table-wrap"><table>
-      <tr><th>Tidspunkt</th><th>Utfører</th><th>Handling</th><th>Objekt</th><th>Felt</th><th>Gammel verdi</th><th>Ny verdi</th></tr>
-      {% for entry in organisation.latest_changes %}
-      <tr class="change"><td>{{ entry.timestamp|date:"j. F Y H:i" }}</td><td>{{ entry.performed_by }}</td><td>{{ entry.get_action_display }}</td><td>{{ entry.object_repr }}</td><td>{{ entry.field }}</td><td>{{ entry.old_value|truncatechars:60 }}</td><td>{{ entry.new_value|truncatechars:60 }}</td></tr>
-      {% endfor %}
-    </table></div>
-  </section>
+  {% include "overview/_status_strip.html" %}
+  {% include "overview/_queue.html" %}
+  <div class="cols">
+    {% include "overview/_equipment_matrix.html" %}
+    {% include "overview/_activity.html" %}
+  </div>
   {% endif %}
-  {% if department_open_tickets is not None %}
-  <section>
-    <h2>Min avdeling</h2>
-    <ul>
-      <li><a href="{% url 'admin:support_ticket_changelist' %}?status__in=new,in_progress,waiting">Åpne henvendelser i avdelingen: {{ department_open_tickets }}</a></li>
-      <li><a href="{% url 'admin:inventory_equipment_changelist' %}">Utstyr i avdelingen: {{ department_equipment }}</a></li>
-    </ul>
-  </section>
-  {% endif %}
+  {% if department_open_tickets is not None %}{% include "overview/_department.html" %}{% endif %}
+  {% include "overview/_mine.html" %}
 </div>
 {% endblock %}

@@ -1,0 +1,16 @@
+{% load nexus_ui %}
+<section class="panel legend" aria-labelledby="h-open">
+  <div class="title"><h2 id="h-open">Åpne henvendelser</h2><p>Hele firmaet</p></div>
+  {% for status, label, count in organisation.tickets_per_status %}
+  {% if links %}<a href="{% url 'admin:support_ticket_changelist' %}?status__exact={{ status }}">{% else %}<div>{% endif %}
+    <span class="k">{% legend_symbol "ticket" status %}<span class="lbl">{{ label }}</span></span>
+    <span class="v{% if not count %} zero{% endif %}">{{ count }}</span>
+  {% if links %}</a>{% else %}</div>{% endif %}
+  {% endfor %}
+  {% with unhandled=organisation.unhandled_tickets|length %}
+  <a href="#h-queue" class="{% if unhandled %}alert{% endif %}">
+    <span class="k">Uten behandler</span>
+    <span class="v{% if not unhandled %} zero{% endif %}">{{ unhandled }}</span>
+  </a>
+  {% endwith %}
+</section>

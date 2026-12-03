@@ -1,0 +1,34 @@
+{% load nexus_ui %}
+<section class="panel" aria-labelledby="h-eq">
+  <div class="panel-head">
+    <h2 id="h-eq">Utstyr per lokasjon</h2>
+    {% if links %}<a href="{% url 'admin:inventory_equipment_changelist' %}">Utstyrslisten<svg class="i" aria-hidden="true"><use href="#i-out"/></svg></a>{% endif %}
+  </div>
+  <div class="table-wrap" tabindex="0" role="region" aria-labelledby="h-eq">
+    <table class="data matrix">
+      <thead><tr>
+        <th scope="col">Lokasjon</th>
+        {% for status, label in organisation.equipment_statuses %}<th scope="col" class="num{% if status == 'retired' %} retired{% endif %}"><span class="h">{% legend_symbol "equipment" status %}<span>{{ label }}</span></span></th>{% endfor %}
+        <th scope="col" class="num total">I drift</th>
+      </tr></thead>
+      <tbody>
+        {% for location, counts in organisation.equipment_per_location %}
+        <tr><th scope="row">{{ location }}</th>{% for count in counts %}<td class="num{% if not count %} z{% endif %}{% if forloop.last %} total{% elif forloop.revcounter == 2 %} retired{% endif %}">{{ count }}</td>{% endfor %}</tr>
+        {% endfor %}
+      </tbody>
+      <tfoot><tr><th scope="row">Totalt</th>{% for count in organisation.equipment_totals %}<td class="num{% if forloop.last %} total{% elif forloop.revcounter == 2 %} retired{% endif %}">{{ count }}</td>{% endfor %}</tr></tfoot>
+    </table>
+  </div>
+  {% if organisation.deactivated_holders_equipment %}
+  <div class="alert-block ruled-top" role="group" aria-labelledby="h-deact">
+    <h3 id="h-deact">Utstyr hos deaktiverte brukere</h3>
+    <ul>
+      {% for equipment in organisation.deactivated_holders_equipment %}
+      <li>{% if links %}<a href="{% url 'admin:inventory_equipment_change' equipment.pk %}">{% endif %}{{ equipment }}{% if equipment.serial_number %} ({{ equipment.serial_number }}){% endif %}{% if links %}</a>{% endif %} hos {{ equipment.assigned_to.display_name }}</li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% else %}
+  <p class="quiet ruled-top"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Ingen deaktiverte brukere har utstyr.</p>
+  {% endif %}
+</section>

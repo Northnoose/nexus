@@ -1,0 +1,5 @@
+<section class="panel legend dept" aria-labelledby="h-dept">
+  <div class="title"><h2 id="h-dept">Min avdeling</h2><p>{{ user.department|default:"Ingen avdeling" }}</p></div>
+  <a href="{% url 'admin:support_ticket_changelist' %}?status__in=new,in_progress,waiting"><span class="k">Åpne henvendelser i avdelingen</span><span class="v{% if not department_open_tickets %} zero{% endif %}">{{ department_open_tickets }}</span></a>
+  <a href="{% url 'admin:inventory_equipment_changelist' %}"><span class="k">Utstyr i avdelingen</span><span class="v{% if not department_equipment %} zero{% endif %}">{{ department_equipment }}</span></a>
+</section>

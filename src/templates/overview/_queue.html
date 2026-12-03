@@ -1,0 +1,38 @@
+{% load nexus_ui %}
+<section class="panel" aria-labelledby="h-queue">
+  <div class="panel-head">
+    <h2 id="h-queue">Nye henvendelser uten behandler</h2>
+    {% if links %}<a href="{% url 'admin:support_ticket_changelist' %}">Alle henvendelser<svg class="i" aria-hidden="true"><use href="#i-out"/></svg></a>{% endif %}
+  </div>
+  {% with queue=organisation.unhandled_tickets %}
+  {% if queue %}
+  <div class="table-wrap">
+    <table class="data queue">
+      <thead><tr>
+        <th scope="col">Nr.</th><th scope="col">Beskrivelse</th><th scope="col">Melder</th><th scope="col" class="opt">Avdeling</th><th scope="col">Lokasjon</th><th scope="col" class="opt">Utstyr</th><th scope="col">Prioritet</th><th scope="col" class="num">Meldt</th>{% if links %}<th scope="col"><span class="visually-hidden">Handling</span></th>{% endif %}
+      </tr></thead>
+      <tbody>
+        {% for ticket in queue|slice:":8" %}
+        <tr>
+          <td class="id">#{{ ticket.pk }}</td>
+          <td class="wrap"><span>{{ ticket.description }}</span></td>
+          <td class="meta">{{ ticket.reporter.display_name }}</td>
+          <td class="opt">{{ ticket.department|default:"–" }}</td>
+          <td class="meta">{{ ticket.location|default:"–" }}</td>
+          <td class="opt">{{ ticket.equipment|default:"–" }}</td>
+          <td class="meta">{% priority ticket %}</td>
+          <td class="num meta"><time datetime="{{ ticket.created|date:'c' }}">{{ ticket.created|date:"d.m H:i" }}</time></td>
+          {% if links %}<td class="act"><a class="btn btn-secondary btn-sm" href="{% url 'admin:support_ticket_change' ticket.pk %}" aria-label="Behandle henvendelse #{{ ticket.pk }}">Behandle</a></td>{% endif %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if queue|length > 8 %}
+  <p class="panel-foot">{% if links %}<a href="{% url 'admin:support_ticket_changelist' %}?status__exact=new&amp;handler__isnull=True">Vis alle {{ queue|length }} uten behandler</a>{% else %}Viser 8 av {{ queue|length }} uten behandler.{% endif %}</p>
+  {% endif %}
+  {% else %}
+  <p class="quiet"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Ingen nye henvendelser venter på behandler.</p>
+  {% endif %}
+  {% endwith %}
+</section>

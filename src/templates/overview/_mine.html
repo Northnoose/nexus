@@ -1,0 +1,32 @@
+{% load nexus_ui %}
+<div class="panel mine">
+  <section aria-labelledby="h-mt">
+    <h2 id="h-mt">Mine henvendelser</h2>
+    {% if my_tickets %}
+    <ul>
+      {% for ticket in my_tickets %}
+      <li>
+        <span class="id">#{{ ticket.pk }}</span>
+        <a class="grow" href="{% url 'ticket' ticket.pk %}">{{ ticket.description|truncatechars:80 }}</a>
+        {% ticket_status ticket %}
+        <time class="muted" datetime="{{ ticket.created|date:'c' }}">meldt {{ ticket.created|date:"j. b" }}</time>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="empty">Du har ingen henvendelser.</p>
+    {% endif %}
+  </section>
+  <section aria-labelledby="h-me">
+    <h2 id="h-me">Mitt utstyr</h2>
+    {% if my_equipment %}
+    <ul>
+      {% for equipment in my_equipment %}
+      <li><span class="grow">{{ equipment }}{% if equipment.serial_number %} <span class="muted">{{ equipment.serial_number }}</span>{% endif %}</span>{% equipment_status equipment %}</li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="empty">Du har ikke noe utstyr registrert på deg.</p>
+    {% endif %}
+  </section>
+</div>

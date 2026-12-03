@@ -6,6 +6,7 @@ from accounts.tests import make_user
 from inventory.models import Category, Equipment
 from nexus.testing import page_links, page_text
 from support.models import Ticket
+from support.templatetags.nexus_ui import EQUIPMENT_STATUS, PRIORITY, TICKET_STATUS
 
 NEW_URL = "/tickets/new/"
 
@@ -185,3 +186,19 @@ class EquipmentChoiceTests(ReportTestCase):
                 response = self.client.post(NEW_URL, {"description": "Treg", "equipment": equipment.pk})
                 self.assertEqual(response.status_code, 200)
                 self.assertIn("equipment", response.context["form"].errors)
+
+
+class LegendTests(TestCase):
+    def test_every_status_and_priority_has_a_legend_entry(self):
+        for mapping, choices in [(TICKET_STATUS, Ticket.STATUSES), (PRIORITY, Ticket.PRIORITIES),
+                                 (EQUIPMENT_STATUS, Equipment.STATUSES)]:
+            with self.subTest(choices=choices):
+                self.assertEqual(set(mapping), {value for value, _ in choices})
+
+
+class MyTicketsOrderTests(ReportTestCase):
+    def test_open_tickets_come_first_newest_on_top(self):
+        for description, status in [("Eldst åpen", Ticket.NEW), ("Løst", Ticket.RESOLVED), ("Nyest åpen", Ticket.NEW)]:
+            Ticket.objects.create(reporter=self.kari, description=description, status=status, resolution="Fikset")
+        shown = [t.description for t in self.client.get("/").context["my_tickets"]]
+        self.assertEqual(shown, ["Nyest åpen", "Eldst åpen", "Løst"])

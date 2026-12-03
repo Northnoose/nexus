@@ -14,7 +14,7 @@ from support.models import Ticket
 
 User = get_user_model()
 FIGURE_TEXT = ["Skjermen er svart", "Under behandling", "Venter på melder", "Bergen", "OLA-1", "Ola Hansen",
-               "prioritet", "innlogging"]
+               "prioritet", "I drift"]
 DEMO_PASSWORD = "nexus-demo"
 
 
@@ -94,6 +94,7 @@ class OrganisationOverviewTests(TestCase):
         self.olas = Equipment.objects.create(
             category=laptop, location=self.bergen, status="in_use", assigned_to=ola, serial_number="OLA-1",
         )
+        Equipment.objects.create(category=laptop, location=self.bergen, status="retired")
         ola.is_active = False
         ola.save()
         self.viewers = {role: make_user(f"viewer-{role}", role) for role in ["Ansatt", "Avdelingsleder", "IT", "Ledelse"]}
@@ -111,18 +112,21 @@ class OrganisationOverviewTests(TestCase):
             [("new", "Ny", 2), ("in_progress", "Under behandling", 1), ("waiting", "Venter på melder", 0)],
         )
         self.assertEqual(list(figures["unhandled_tickets"]), [self.unhandled])
-        self.assertEqual(figures["equipment_statuses"], ["Tilgjengelig", "I bruk", "Til reparasjon", "Kassert"])
         self.assertEqual(
-            figures["equipment_per_location"], [(self.bergen, [1, 1, 0, 0]), (self.oslo, [0, 2, 0, 0])],
+            [label for _, label in figures["equipment_statuses"]], ["Tilgjengelig", "I bruk", "Til reparasjon", "Kassert"],
         )
+        self.assertEqual(
+            figures["equipment_per_location"], [(self.bergen, [1, 1, 0, 1, 2]), (self.oslo, [0, 2, 0, 0, 2])],
+        )
+        self.assertEqual(figures["equipment_totals"], [1, 3, 0, 1, 4])
         self.assertEqual(list(figures["deactivated_holders_equipment"]), [self.olas])
         text = page_text(response)
         for shown in FIGURE_TEXT:
             with self.subTest(shown=shown):
                 self.assertIn(shown, text)
         for read_in_order in [r"\bNy\W+2\b", r"Under behandling\W+1\b", r"Venter på melder\W+0\b",
-                              r"Bergen\W+1\W+1\W+0\W+0\b", r"Oslo\W+0\W+2\W+0\W+0\b",
-                              r"prioritet\W+Normal\W+Høy", rf"innlogging\W+{response.context['user'].username}"]:
+                              r"Bergen\W+1\W+1\W+0\W+1\W+2\b", r"Oslo\W+0\W+2\W+0\W+0\W+2\b",
+                              r"Totalt\W+1\W+3\W+0\W+1\W+4\b", r"Uten behandler\W+1\b"]:
             with self.subTest(read_in_order=read_in_order):
                 self.assertRegex(text, read_in_order)
         self.assertNotIn("Har behandler", text)
@@ -137,21 +141,77 @@ class OrganisationOverviewTests(TestCase):
         self.assertIn(f"/admin/support/ticket/{self.unhandled.pk}/change/", links)
         self.assertIn(f"/admin/inventory/equipment/{self.olas.pk}/change/", links)
 
-    def test_it_sees_the_ten_latest_changes(self):
+    def test_it_sees_the_latest_events_without_logins_or_password_changes(self):
+        viewer = self.viewers["IT"]
+        viewer.set_password("nytt-passord-123")
+        viewer.save()
+        self.client.login(username="viewer-IT", password="feil-passord")
+        self.client.login(username="viewer-IT", password="nytt-passord-123")
+        response = self.client.get("/")
+        events = response.context["organisation"]["latest_events"]
+        self.assertEqual(len(events), 6)
+        self.assertIn(
+            ("endret", f"Henvendelse #{self.unhandled.pk}", ["prioritet: Normal → Høy"]),
+            [(e["action"], e["object"], e["details"]) for e in events],
+        )
+        self.assertFalse([e for e in events if e["action"] in ("innlogging", "mislykket innlogging")])
+        self.assertFalse([e for e in events if any(d.startswith("passord") for d in e["details"])])
+        for action in [AuditEntry.LOGIN, AuditEntry.LOGIN_FAILED]:
+            self.assertTrue(AuditEntry.objects.filter(action=action).exists())
+
+    def test_the_queue_shows_eight_tickets_and_links_to_the_rest(self):
+        reporter = self.unhandled.reporter
+        for n in range(8):
+            Ticket.objects.create(reporter=reporter, description=f"Kø {n}")
         response = self.overview_as("IT")
-        changes = list(response.context["organisation"]["latest_changes"])
-        self.assertEqual(len(changes), 10)
-        self.assertTrue(any(
-            (e.action, e.object_repr, e.field, e.old_value, e.new_value)
-            == (AuditEntry.CHANGED, f"Henvendelse #{self.unhandled.pk}", "prioritet", "Normal", "Høy")
-            for e in changes
-        ))
-        self.assertTrue(any((e.action, e.object_repr) == (AuditEntry.LOGIN, "viewer-IT") for e in changes))
+        self.assertEqual(page_text(response).split().count("Behandle"), 8)
+        self.assertIn("Vis alle 9 uten behandler", page_text(response))
+        self.assertIn("/admin/support/ticket/?status__exact=new&handler__isnull=True", page_links(response))
+        self.assertIn("Viser 8 av 9 uten behandler.", page_text(self.overview_as("Ledelse")))
+
+    def test_a_burst_of_creations_by_one_actor_is_one_event(self):
+        for name in ["Mus", "Skjerm", "Tastatur"]:
+            Category.objects.create(name=name)
+        event = self.overview_as("IT").context["organisation"]["latest_events"][0]
+        self.assertEqual((event["action"], event["object"]), ("opprettet", "3 kategorier"))
+        self.assertEqual(set(event["details"][0].split(", ")), {"Mus", "Skjerm", "Tastatur"})
+
+    def test_a_ticket_event_links_to_the_ticket_for_it_only(self):
+        self.unhandled.priority = Ticket.LOW
+        self.unhandled.save()
+        url = f"/admin/support/ticket/{self.unhandled.pk}/change/"
+        self.assertEqual(self.overview_as("IT").context["organisation"]["latest_events"][0]["url"], url)
+        self.assertIn(url, page_links(self.overview_as("IT")))
+        self.assertNotIn(url, page_links(self.overview_as("Ledelse")))
+
+    def test_one_save_is_one_event_listing_every_changed_field(self):
+        ticket = Ticket.objects.create(reporter=self.viewers["Ansatt"], description="Treg maskin")
+        ticket.status, ticket.priority = Ticket.IN_PROGRESS, Ticket.LOW
+        ticket.save()
+        events = self.overview_as("IT").context["organisation"]["latest_events"]
+        self.assertEqual(
+            (events[0]["action"], events[0]["object"], events[0]["details"]),
+            ("endret", str(ticket), ["status: Ny → Under behandling", "prioritet: Normal → Lav"]),
+        )
+
+    def test_creating_a_user_is_one_event(self):
+        make_user("per")
+        events = self.overview_as("IT").context["organisation"]["latest_events"]
+        self.assertEqual([(e["action"], e["object"]) for e in events].count(("opprettet", "per")), 1)
+
+    def test_a_bulk_event_cut_by_the_row_cap_says_at_least(self):
+        AuditEntry.objects.bulk_create([
+            AuditEntry(action=AuditEntry.CREATED, actor_label="import", object_type="kategori",
+                       object_id=str(n), object_repr=f"Kategori {n}")
+            for n in range(400)
+        ])
+        event = self.overview_as("IT").context["organisation"]["latest_events"][0]
+        self.assertTrue(event["object"].startswith("minst "), event["object"])
 
     def test_management_sees_the_same_figures_without_action_links(self):
         response = self.overview_as("Ledelse")
         self.assert_organisation_figures(response)
-        self.assertEqual(len(response.context["organisation"]["latest_changes"]), 10)
+        self.assertEqual(len(response.context["organisation"]["latest_events"]), 6)
         self.assertNotContains(response, "/admin/support/")
         self.assertNotContains(response, "/admin/inventory/")
 

@@ -1,0 +1,20 @@
+<section class="panel" aria-labelledby="h-feed">
+  <div class="panel-head">
+    <h2 id="h-feed">Siste endringer</h2>
+    {% if links %}<a href="{% url 'admin:audit_auditentry_changelist' %}">Endringslogg<svg class="i" aria-hidden="true"><use href="#i-out"/></svg></a>{% endif %}
+  </div>
+  {% if organisation.latest_events %}
+  <ol class="feed">
+    {% for event in organisation.latest_events %}
+    <li>
+      <time datetime="{{ event.timestamp|date:'c' }}">{{ event.timestamp|date:"d.m H:i" }}</time>
+      <span class="what"><strong>{{ event.actor }}</strong> {{ event.action }} {% if links and event.url %}<a href="{{ event.url }}">{{ event.object }}</a>{% else %}{{ event.object }}{% endif %}
+        {% if event.details %}<span class="detail">{{ event.details|join:"; "|truncatechars:120 }}</span>{% endif %}</span>
+    </li>
+    {% endfor %}
+  </ol>
+  {% else %}
+  <p class="empty">Ingen endringer ennå.</p>
+  {% endif %}
+  <p class="panel-foot">Innlogginger og passordbytter står bare i endringsloggen.</p>
+</section>

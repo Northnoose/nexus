@@ -3,7 +3,7 @@
   <a href="{% url 'overview' %}"{% if here == "overview" %} aria-current="page"{% endif %}><svg class="i" aria-hidden="true"><use href="#i-grid"/></svg>Oversikt</a>
   <a href="{% url 'report' %}"{% if here == "report" %} aria-current="page"{% endif %}><svg class="i" aria-hidden="true"><use href="#i-report"/></svg>Meld inn et problem</a>
   {% if admin_access %}
-  <a class="nav-label" href="{% url 'admin:index' %}">Administrasjon</a>
+  {% if admin_destinations %}<a class="nav-label" href="{% url 'admin:index' %}">Administrasjon</a>{% else %}<a href="{% url 'admin:index' %}"><svg class="i" aria-hidden="true"><use href="#i-out"/></svg>Administrasjon</a>{% endif %}
   {% for destination in admin_destinations %}
   <a href="{{ destination.url }}"><svg class="i" aria-hidden="true"><use href="#{{ destination.icon }}"/></svg>{{ destination.label }}</a>
   {% endfor %}

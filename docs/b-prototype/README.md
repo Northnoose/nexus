@@ -57,3 +57,4 @@ Skrevet etter at prototypen var bygget, etter en gjennomgang mot oppgaven:
 - [0032](../adr/0032-resolved-tickets-on-the-overview.md) Løste henvendelser vises for melderen
 - [0033](../adr/0033-department-manager-and-management-not-combined.md) Avdelingsleder og Ledelse gis ikke sammen
 - [0034](../adr/0034-import-writes-files-only-with-the-load.md) Importen skriver filene bare sammen med innlastingen
+- [0035](../adr/0035-grouped-events-on-the-overview.md) Oversiktssiden viser hendelser, ikke enkeltrader fra loggen
