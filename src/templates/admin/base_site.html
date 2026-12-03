@@ -1,0 +1,24 @@
+{% extends "admin/base.html" %}
+{% load static %}
+
+{% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | {{ site_title }}{% endblock %}
+
+{% block dark-mode-vars %}{% endblock %}
+
+{% block extrahead %}{{ block.super }}
+<link rel="icon" href="{% static 'nexus/favicon.svg' %}" type="image/svg+xml">
+<link rel="stylesheet" href="{% static 'nexus/nexus-admin.css' %}">
+{% endblock %}
+
+{% block branding %}
+<div id="site-name"><a href="{% url 'overview' %}"><img src="{% static 'nexus/favicon.svg' %}" alt="" width="24" height="24">Nexus</a> <a class="section" href="{% url 'admin:index' %}">Administrasjon</a></div>
+{% endblock %}
+
+{% block userlinks %}
+<a href="{% url 'overview' %}">Til oversikten</a> /
+<a href="{% url 'password_change' %}">Bytt passord</a> /
+<form id="logout-form" method="post" action="{% url 'logout' %}">
+  {% csrf_token %}
+  <button type="submit">Logg ut</button>
+</form>
+{% endblock %}

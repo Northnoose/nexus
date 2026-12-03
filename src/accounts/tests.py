@@ -4,7 +4,7 @@ from django.contrib.auth.models import Group
 from django.test import TestCase
 
 from accounts.models import Department, Location
-from nexus.testing import page_text
+from nexus.testing import page_links, page_text
 
 User = get_user_model()
 
@@ -87,3 +87,26 @@ class AdminAccessTests(TestCase):
         self.client.force_login(make_user("it", "IT", is_active=False))
         response = self.client.get("/admin/", follow=True)
         self.assertEqual(response.redirect_chain[-1][0], "/login/?next=/admin/")
+
+
+class AdminLookTests(TestCase):
+    def setUp(self):
+        self.client.force_login(make_user("it", "IT", first_name="Ivar"))
+
+    def test_the_admin_uses_the_nexus_theme_and_links_back_to_the_overview(self):
+        page = self.client.get("/admin/")
+        self.assertContains(page, "nexus/nexus-admin.css")
+        self.assertNotContains(page, "admin/css/dark_mode.css")
+        self.assertTrue({"/", "/password/"} <= page_links(page))
+        text = page_text(page)
+        self.assertIn("Til oversikten", text)
+        self.assertNotIn("Vis nettsted", text)
+
+    def test_the_admin_password_link_leads_to_the_one_password_page(self):
+        self.assertRedirects(self.client.get("/admin/password_change/"), "/password/")
+
+    def test_the_admin_speaks_norwegian_where_django_leaves_english(self):
+        page = self.client.get("/admin/inventory/equipment/")
+        self.assertContains(page, 'placeholder="Skriv for å filtrere …"')
+        self.assertIn("Legg til utstyr", page_text(page))
+        self.assertNotIn("Legg til ny utstyr", page_text(page))

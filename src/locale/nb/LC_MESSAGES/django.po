@@ -1,0 +1,45 @@
+# Norwegian bokmål strings the Django admin leaves in English or inflects wrongly for Nexus.
+msgid ""
+msgstr ""
+"Project-Id-Version: Nexus\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: nb\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Start typing to filter…"
+msgstr "Skriv for å filtrere …"
+
+msgid "Filter navigation items"
+msgstr "Filtrer menyen"
+
+msgid "Sidebar"
+msgstr "Sidemeny"
+
+msgid "Toggle navigation"
+msgstr "Vis eller skjul menyen"
+
+msgid "Skip to main content"
+msgstr "Hopp til innholdet"
+
+msgid "Show counts"
+msgstr "Vis antall"
+
+msgid "Hide counts"
+msgstr "Skjul antall"
+
+msgid "Clear all filters"
+msgstr "Fjern alle filtre"
+
+#, python-format
+msgid "Add %(name)s"
+msgstr "Legg til %(name)s"
+
+#, python-format
+msgid "Add %s"
+msgstr "Legg til %s"
+
+#, python-format
+msgid "Add another %(verbose_name)s"
+msgstr "Legg til %(verbose_name)s"

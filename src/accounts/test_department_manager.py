@@ -146,7 +146,8 @@ class PasswordTests(DepartmentManagerTestCase):
         self.assertEqual(response.status_code, 403)
         self.ola.refresh_from_db()
         self.assertTrue(self.ola.check_password("x"))
-        self.assertNotContains(self.client.get(f"{USERS_URL}{self.ola.pk}/change/"), "password/")
+        links = page_links(self.client.get(f"{USERS_URL}{self.ola.pk}/change/"))
+        self.assertEqual({link for link in links if link.endswith("password/")}, {"/password/"})
 
     def test_it_still_sets_the_password_of_the_same_employee(self):
         self.client.force_login(make_user("it", "IT"))

@@ -76,6 +76,7 @@ LOGIN_REDIRECT_URL = "overview"
 LOGOUT_REDIRECT_URL = "/login/?utlogget=1"
 
 FIXTURE_DIRS = [BASE_DIR / "fixtures"]
+LOCALE_PATHS = [BASE_DIR / "locale"]
 
 LEGACY_RAW_DIR = REPO_DIR / "data" / "raw"
 LEGACY_CLEAN_DIR = REPO_DIR / "data" / "clean"

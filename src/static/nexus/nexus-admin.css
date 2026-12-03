@@ -1,0 +1,84 @@
+/* Nexus look for the Django admin: maps the Nexus tokens onto the admin's own CSS variables and adds a handful of rules; no admin template is rewritten (ADR 0008). Light only; base_site.html leaves out the admin's dark-mode files. */
+
+@font-face { font-family: "Fira Sans"; font-style: normal; font-weight: 400; font-display: swap; src: url(fonts/fira-sans-400.woff2) format("woff2"); }
+@font-face { font-family: "Fira Sans"; font-style: italic; font-weight: 400; font-display: swap; src: url(fonts/fira-sans-400i.woff2) format("woff2"); }
+@font-face { font-family: "Fira Sans"; font-style: normal; font-weight: 500; font-display: swap; src: url(fonts/fira-sans-500.woff2) format("woff2"); }
+@font-face { font-family: "Fira Sans"; font-style: normal; font-weight: 600; font-display: swap; src: url(fonts/fira-sans-600.woff2) format("woff2"); }
+
+html[data-theme], :root {
+  color-scheme: light;
+  --primary: #12354D;
+  --secondary: #1D5F8C;
+  --accent: #D6E8F3;
+  --primary-fg: #FFFFFF;
+
+  --body-fg: #1B1F1D;
+  --body-bg: #FFFFFF;
+  --body-quiet-color: #646C67;
+  --body-medium-color: #4A524D;
+  --body-loud-color: #1B1F1D;
+
+  --header-color: #E8F0F5;
+  --header-branding-color: #FFFFFF;
+  --header-bg: #12354D;
+  --header-link-color: #FFFFFF;
+
+  --breadcrumbs-fg: #4A524D;
+  --breadcrumbs-link-fg: #1D5F8C;
+  --breadcrumbs-bg: #F2F3F0;
+
+  --link-fg: #1D5F8C;
+  --link-hover-color: #174D72;
+  --link-selected-fg: #12354D;
+
+  --hairline-color: #DCDFDA;
+  --border-color: #C4C9C2;
+
+  --error-fg: #B3261E;
+
+  --message-success-bg: #E2F0DA;
+  --message-warning-bg: #F7EADB;
+  --message-error-bg: #FBE7E4;
+
+  --darkened-bg: #F2F3F0;
+  --selected-bg: #E1EEF7;
+  --selected-row: #E1EEF7;
+
+  --button-fg: #FFFFFF;
+  --button-bg: #1D5F8C;
+  --button-hover-bg: #174D72;
+  --default-button-bg: #12354D;
+  --default-button-hover-bg: #1B4763;
+  --close-button-bg: #646C67;
+  --close-button-hover-bg: #1B1F1D;
+  --delete-button-bg: #B3261E;
+  --delete-button-hover-bg: #8F1E18;
+
+  --object-tools-fg: #FFFFFF;
+  --object-tools-bg: #1D5F8C;
+  --object-tools-hover-bg: #174D72;
+
+  --font-family-primary: "Fira Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+::selection { background: #BFDBEE; color: #1B1F1D; }
+:focus-visible { outline: 2px solid #2F80BF; outline-offset: 2px; }
+#header :focus-visible { outline-color: #8CC4EC; }
+#site-name a { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
+#site-name img { border-radius: 4px; }
+#site-name .section { color: #9DB6C7; font-weight: 400; }
+#user-tools button { text-decoration: underline; text-underline-offset: 0.2em; }
+thead th, .module caption, .module h2, #changelist-filter h2, #changelist-filter h3, .inline-group h2 {
+  text-transform: none; letter-spacing: 0;
+}
+thead th { font-weight: 500; }
+#user-tools, #user-tools #logout-form button, .object-tools a:link, .object-tools a:visited, .submit-row input.default, .submit-row input, .submit-row a, .button, input[type=submit], input[type=button] { text-transform: none; letter-spacing: 0; }
+#user-tools { font-size: 0.8125rem; }
+td, th { font-variant-numeric: tabular-nums; }
+#nav-sidebar .current-model { background: #E1EEF7; }
+
+.nx-history { margin-top: 20px; }
+.nx-history .table-wrap { overflow-x: auto; }
+.nx-history table { width: 100%; }
+.nx-history td { vertical-align: top; }
+.nx-history td.when { white-space: nowrap; }
