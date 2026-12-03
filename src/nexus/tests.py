@@ -138,7 +138,7 @@ class OrganisationOverviewTests(TestCase):
         links = page_links(response)
         for status in ["new", "in_progress", "waiting"]:
             with self.subTest(status=status):
-                self.assertIn(f"/admin/support/ticket/?status__exact={status}", links)
+                self.assertIn(f"/admin/support/ticket/?status={status}", links)
         self.assertIn(f"/admin/support/ticket/{self.unhandled.pk}/change/", links)
         self.assertIn(f"/admin/inventory/equipment/{self.olas.pk}/change/", links)
 
@@ -167,7 +167,7 @@ class OrganisationOverviewTests(TestCase):
         response = self.overview_as("IT")
         self.assertEqual(page_text(response).split().count("Behandle"), 8)
         self.assertIn("Vis alle 9 uten behandler", page_text(response))
-        self.assertIn("/admin/support/ticket/?status__exact=new&handler__isnull=True", page_links(response))
+        self.assertIn("/admin/support/ticket/?status=new&handler__isnull=True", page_links(response))
         self.assertIn("Viser 8 av 9 uten behandler.", page_text(self.overview_as("Ledelse")))
 
     def test_a_burst_of_creations_by_one_actor_is_one_event(self):

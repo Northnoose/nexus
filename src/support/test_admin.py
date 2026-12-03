@@ -6,6 +6,7 @@ from django.test import TestCase
 
 from accounts.models import Department, Location
 from accounts.tests import make_user
+from audit.models import AuditEntry
 from inventory.models import Category, Equipment
 from nexus.testing import page_text
 from support.models import Ticket
@@ -72,7 +73,7 @@ class ListTests(TicketAdminTestCase):
 
     def test_filter_on_status_priority_handler_department_and_location(self):
         for params in [
-            {"status__exact": Ticket.IN_PROGRESS},
+            {"status": Ticket.IN_PROGRESS},
             {"priority__exact": Ticket.HIGH},
             {"handler__id__exact": self.it.pk},
             {"department__id__exact": self.drift.pk},
@@ -80,6 +81,47 @@ class ListTests(TicketAdminTestCase):
         ]:
             with self.subTest(params=params):
                 self.assertEqual(self.listed(**params), {"Skriveren virker ikke"})
+
+
+class ListErgonomicsTests(ListTests):
+    def test_the_open_filter_leaves_out_resolved_tickets_and_shows_as_chosen(self):
+        Ticket.objects.create(reporter=self.ola, description="Ferdig", status=Ticket.RESOLVED, resolution="Byttet")
+        self.assertEqual(self.listed(status="open"), {"Skjermen er svart", "Skriveren virker ikke"})
+        page = self.client.get(LIST_URL, {"status": "open"}).content.decode()
+        self.assertRegex(page, r'<li class="selected">\s*<a href="\?status=open"')
+
+    def test_the_list_shows_status_and_priority_with_the_legend(self):
+        page = self.client.get(LIST_URL)
+        self.assertRegex(page_text(page), r"Skriveren virker ikke\W+Under behandling\W+Høy")
+        self.assertContains(page, 'href="#s-progress"')
+
+    def act(self, action, *tickets):
+        return self.client.post(LIST_URL, {"action": action, "_selected_action": [t.pk for t in tickets]}, follow=True)
+
+    def test_it_assigns_tickets_to_itself_and_the_log_records_it(self):
+        response = self.act("assign_to_me", self.ticket)
+        self.ticket.refresh_from_db()
+        self.assertEqual(self.ticket.handler, self.it)
+        self.assertIn("Du er behandler for 1 henvendelse.", page_text(response))
+        self.assertTrue(AuditEntry.objects.filter(object_repr=str(self.ticket), field="behandler").exists())
+
+    def test_it_moves_tickets_to_under_behandling(self):
+        self.act("set_in_progress", self.ticket)
+        self.ticket.refresh_from_db()
+        self.assertEqual(self.ticket.status, Ticket.IN_PROGRESS)
+
+    def test_roles_that_only_read_get_no_actions(self):
+        for role in ["Ledelse", "Avdelingsleder"]:
+            with self.subTest(role=role):
+                self.client.force_login(make_user(f"leser-{role}", role, department=self.salg))
+                self.assertNotContains(self.client.get(LIST_URL), 'value="assign_to_me"')
+
+    def test_the_handler_and_equipment_fields_have_no_add_or_edit_icons(self):
+        page = self.client.get(change_url(self.ticket))
+        for name in ["handler", "equipment"]:
+            with self.subTest(field=name):
+                self.assertNotContains(page, f'id="add_id_{name}"')
+                self.assertNotContains(page, f'id="change_id_{name}"')
 
 
 class HandleTests(TicketAdminTestCase):
@@ -204,3 +246,21 @@ class ManagementReadOnlyTests(TicketAdminTestCase):
         page = self.client.get(change_url(self.ticket))
         self.assertNotContains(page, "Fra ledelsen")
         self.assertEqual(page.context["original"].priority, Ticket.NORMAL)
+
+
+class PeopleByNameTests(TicketAdminTestCase):
+    def test_lists_filters_and_choices_name_people_by_full_name(self):
+        self.ticket.handler = self.it
+        self.ticket.save()
+        page = self.client.get(LIST_URL)
+        self.assertRegex(page_text(page), r"Kari Nordmann\W+Ivar Tangen")
+        self.assertIn("?handler__id__exact=%d" % self.it.pk, page.content.decode())
+        self.assertRegex(page.content.decode(), r'handler__id__exact=%d"[^>]*>Ivar Tangen<' % self.it.pk)
+        self.assertContains(self.client.get(change_url(self.ticket)), f'<option value="{self.it.pk}" selected>Ivar Tangen</option>', html=True)
+
+    def test_the_change_log_still_stores_usernames_and_shows_full_names(self):
+        self.client.post(LIST_URL, {"action": "assign_to_me", "_selected_action": [self.ticket.pk]})
+        entry = AuditEntry.objects.get(field="behandler")
+        self.assertEqual((entry.performed_by, entry.new_value), ("it", "it"))
+        page = self.client.get("/admin/audit/auditentry/", {"field": "behandler"})
+        self.assertRegex(page_text(page), r"Ivar Tangen\W+endret")

@@ -1,5 +1,6 @@
 """The status legend (tegnforklaring): one ink and one symbol per ticket status, priority and equipment status, shared by every page that shows a status."""
 from django import template
+from django.template.loader import render_to_string
 
 from inventory.models import Equipment
 from support.models import Ticket
@@ -51,3 +52,8 @@ def legend_symbol(kind, value):
     """Draw only the legend symbol for a ticket status (kind "ticket") or an equipment status (kind "equipment")."""
     ink, symbol = (TICKET_STATUS if kind == "ticket" else EQUIPMENT_STATUS)[value]
     return {"ink": ink, "symbol": symbol}
+
+
+def render_badge(context):
+    """Render a legend badge outside a template, for admin list columns."""
+    return render_to_string("_badge.html", context)

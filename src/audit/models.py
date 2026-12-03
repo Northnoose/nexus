@@ -36,7 +36,7 @@ class AuditEntry(models.Model):
     class Meta:
         ordering = ["-timestamp", "-id"]
         verbose_name = "loggpost"
-        verbose_name_plural = "endringslogg"
+        verbose_name_plural = "loggposter"
 
     def __str__(self):
         return f"{self.get_action_display()}: {self.object_repr}"

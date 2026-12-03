@@ -82,3 +82,16 @@ td, th { font-variant-numeric: tabular-nums; }
 .nx-history table { width: 100%; }
 .nx-history td { vertical-align: top; }
 .nx-history td.when { white-space: nowrap; }
+
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.sym { width: 10px; height: 10px; flex: none; }
+.badge { display: inline-flex; align-items: center; gap: 6px; min-height: 20px; padding: 0 7px; border-radius: 3px; font-weight: 500; white-space: nowrap; }
+.b-blue { background: #E1EEF7; color: #1D5F8C; }
+.b-green { background: #E2F0DA; color: #2F6B2C; }
+.b-amber { background: #F7EADB; color: #8A4B12; }
+.b-red { background: #FBE7E4; color: #B3261E; }
+.b-grey { background: #ECEEEB; color: #5C6360; }
+.prio { display: inline-flex; align-items: center; gap: 5px; color: #4A524D; }
+.prio.ink-red { color: #B3261E; font-weight: 600; }
+.prio.ink-grey { color: #5C6360; }
+.field-timestamp, .field-created, .field-reporter_name, .field-handler_name, .field-holder, .field-performed_by { white-space: nowrap; }

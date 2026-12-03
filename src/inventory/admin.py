@@ -3,10 +3,12 @@ from django.contrib import admin
 from django.contrib.auth import get_user_model
 
 from accounts.admin import NoDeleteAdmin
+from accounts.admin_people import name_people
 from accounts.models import Department
 from accounts.roles import in_own_department, is_department_scoped
 from audit.models import AuditEntry
 from inventory.models import Category, Equipment
+from support.templatetags.nexus_ui import equipment_status, render_badge
 
 ALL = "all"
 MANAGER_STATUSES = [Equipment.AVAILABLE, Equipment.IN_USE]
@@ -57,14 +59,29 @@ class CategoryAdmin(NoDeleteAdmin):
 @admin.register(Equipment)
 class EquipmentAdmin(NoDeleteAdmin):
     list_display = [
-        "__str__", "category", "status", "location", "assigned_to",
-        "responsible_department", "serial_number", "legacy_id",
+        "__str__", "category", "status_badge", "location", "holder",
+        "responsible_department", "serial_number",
     ]
+    list_select_related = ["category", "location", "assigned_to", "responsible_department"]
     list_filter = ["category", StatusFilter, "location", DepartmentFilter]
     search_fields = [
         "serial_number", "legacy_id", "note",
         "assigned_to__username", "assigned_to__first_name", "assigned_to__last_name",
     ]
+
+    @admin.display(description="tildelt", ordering="assigned_to__first_name")
+    def holder(self, equipment):
+        return equipment.assigned_to.display_name() if equipment.assigned_to else "–"
+
+    @admin.display(description="status", ordering="status")
+    def status_badge(self, equipment):
+        return render_badge(equipment_status(equipment))
+
+    def get_list_filter(self, request):
+        """Leave out the department filter for Avdelingsleder, who only ever sees their own department (ADR 0014)."""
+        if is_department_scoped(request.user):
+            return [f for f in self.list_filter if f is not DepartmentFilter]
+        return self.list_filter
 
     def get_queryset(self, request):
         """Show Avdelingsleder only the department's equipment (ADR 0014)."""
@@ -85,7 +102,8 @@ class EquipmentAdmin(NoDeleteAdmin):
             kwargs["queryset"] = in_own_department(
                 request.user, get_user_model().objects.filter(is_active=True), "department"
             )
-        return super().formfield_for_foreignkey(db_field, request, **kwargs)
+        formfield = super().formfield_for_foreignkey(db_field, request, **kwargs)
+        return name_people(formfield) if db_field.name == "assigned_to" else formfield
 
     def formfield_for_choice_field(self, db_field, request, **kwargs):
         """Offer Avdelingsleder only Tilgjengelig and I bruk; repair and retirement stay with IT."""

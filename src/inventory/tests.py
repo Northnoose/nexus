@@ -5,6 +5,7 @@ from django.test import TestCase
 from accounts.models import Department, Location
 from accounts.tests import make_user
 from inventory.models import Category, Equipment
+from nexus.testing import page_text
 
 LIST_URL = "/admin/inventory/equipment/"
 ADD_URL = f"{LIST_URL}add/"
@@ -203,3 +204,21 @@ class HistoryTests(EquipmentTestCase):
         page = self.client.get(url)
         self.assertContains(page, "Historikk")
         self.assertContains(page, "Kassert")
+
+
+class ListLookTests(EquipmentTestCase):
+    def filter_titles(self):
+        return [spec.title for spec in self.client.get(LIST_URL).context["cl"].filter_specs]
+
+    def test_the_department_filter_is_left_out_for_avdelingsleder(self):
+        self.assertIn("avdeling", self.filter_titles())
+        self.client.force_login(make_user("leder", "Avdelingsleder", department=self.it_dept))
+        self.assertNotIn("avdeling", self.filter_titles())
+
+    def test_the_list_shows_status_with_the_legend_and_the_holder_by_name(self):
+        holder = make_user("ola", first_name="Ola", last_name="Hansen")
+        Equipment.objects.create(category=self.laptop, location=self.oslo, status="in_use", assigned_to=holder)
+        page = self.client.get(LIST_URL)
+        self.assertContains(page, 'href="#q-inuse"')
+        self.assertIn("Ola Hansen", page_text(page))
+        self.assertNotIn("Gammel ID", page_text(page))

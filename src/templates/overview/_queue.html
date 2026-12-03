@@ -29,7 +29,7 @@
     </table>
   </div>
   {% if queue|length > 8 %}
-  <p class="panel-foot">{% if links %}<a href="{% url 'admin:support_ticket_changelist' %}?status__exact=new&amp;handler__isnull=True">Vis alle {{ queue|length }} uten behandler</a>{% else %}Viser 8 av {{ queue|length }} uten behandler.{% endif %}</p>
+  <p class="panel-foot">{% if links %}<a href="{% url 'admin:support_ticket_changelist' %}?status=new&amp;handler__isnull=True">Vis alle {{ queue|length }} uten behandler</a>{% else %}Viser 8 av {{ queue|length }} uten behandler.{% endif %}</p>
   {% endif %}
   {% else %}
   <p class="quiet"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Ingen nye henvendelser venter på behandler.</p>
