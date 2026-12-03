@@ -4,6 +4,7 @@ from django.test import TestCase
 from accounts.models import Department, Location
 from accounts.tests import make_user
 from inventory.models import Category, Equipment
+from nexus.testing import page_links, page_text
 from support.models import Ticket
 
 NEW_URL = "/tickets/new/"
@@ -24,16 +25,20 @@ class ReportTests(ReportTestCase):
         response = self.client.post(NEW_URL, {"description": "Skjermen er svart"}, follow=True)
         self.assertEqual(response.redirect_chain[-1][1], 302)
         self.assertRegex(response.redirect_chain[-1][0], r"^/tickets/\d+/$")
-        for text in ["Skjermen er svart", "Kari Nordmann", "Salg", "Bergen", "Henvendelsen er registrert."]:
-            self.assertContains(response, text)
-        self.assertContains(response, "<dd>Ny</dd>", html=True)
-        self.assertContains(response, "<dd>Normal</dd>", html=True)
+        text = page_text(response)
+        for shown in ["Skjermen er svart", "Kari Nordmann", "Salg", "Bergen", "Henvendelsen er registrert."]:
+            with self.subTest(shown=shown):
+                self.assertIn(shown, text)
+        ticket = response.context["ticket"]
+        self.assertEqual((ticket.get_status_display(), ticket.get_priority_display()), ("Ny", "Normal"))
+        self.assertRegex(text, r"Status\W+Ny\b")
+        self.assertRegex(text, r"Prioritet\W+Normal\b")
 
     def test_only_the_description_is_required(self):
         response = self.client.post(NEW_URL, {"description": "", "equipment": ""})
         self.assertEqual(response.status_code, 200)
         self.assertEqual(list(response.context["form"].errors), ["description"])
-        self.assertContains(self.client.get(NEW_URL), "Hva er problemet?")
+        self.assertIn("Hva er problemet?", page_text(self.client.get(NEW_URL)))
 
 
 class TicketPageTests(ReportTestCase):
@@ -64,8 +69,9 @@ class ReporterStatusTests(ReportTestCase):
     def test_a_comment_on_a_ticket_waiting_for_the_reporter_moves_it_to_under_behandling(self):
         self.set_status(Ticket.WAITING)
         response = self.client.post(self.url, {"text": "Her er svaret"}, follow=True)
-        self.assertContains(response, "Her er svaret")
-        self.assertContains(response, "<dd>Under behandling</dd>", html=True)
+        self.assertIn("Her er svaret", page_text(response))
+        self.assertEqual(response.context["ticket"].status, Ticket.IN_PROGRESS)
+        self.assertRegex(page_text(response), r"Status\W+Under behandling")
 
     def test_a_comment_leaves_other_statuses_alone(self):
         for status in [Ticket.NEW, Ticket.IN_PROGRESS]:
@@ -80,17 +86,20 @@ class ReporterStatusTests(ReportTestCase):
         self.assertIn("text", response.context["form"].errors)
 
     def test_the_reporter_reopens_a_resolved_ticket(self):
-        self.assertNotContains(self.client.get(self.url), "Gjenåpne")
+        self.assertNotIn("Gjenåpne", page_text(self.client.get(self.url)))
         self.set_status(Ticket.RESOLVED, "Byttet kabel")
-        self.assertContains(self.client.get(self.url), "Gjenåpne")
+        self.assertIn("Gjenåpne", page_text(self.client.get(self.url)))
         response = self.client.post(self.url, {"reopen": "1"}, follow=True)
-        self.assertContains(response, "<dd>Under behandling</dd>", html=True)
+        self.assertEqual(response.context["ticket"].status, Ticket.IN_PROGRESS)
+        self.assertRegex(page_text(response), r"Status\W+Under behandling")
 
     def test_a_resolved_ticket_takes_no_comment_until_it_is_reopened(self):
+        self.assertIn("Send kommentar", page_text(self.client.get(self.url)))
         self.set_status(Ticket.RESOLVED, "Byttet kabel")
         response = self.client.get(self.url)
-        self.assertNotContains(response, "Send kommentar")
-        self.assertContains(response, "Gjenåpne den for å skrive en kommentar.")
+        self.assertIsNone(response.context["form"])
+        self.assertNotIn("Send kommentar", page_text(response))
+        self.assertIn("Gjenåpne den for å skrive en kommentar.", page_text(response))
         self.client.post(self.url, {"text": "Det virker ikke likevel"})
         self.assertFalse(self.ticket.comments.exists())
         self.assertEqual(self.client.get(self.url).context["ticket"].status, Ticket.RESOLVED)
@@ -119,8 +128,8 @@ class ReporterStatusTests(ReportTestCase):
 class OverviewTests(ReportTestCase):
     def test_overview_shows_the_report_button_all_my_tickets_and_my_equipment(self):
         open_url = self.client.post(NEW_URL, {"description": "Skjermen er svart"}).url
-        self.client.post(NEW_URL, {"description": "Løst problem"})
-        resolved = Ticket.objects.get(description="Løst problem")
+        self.client.post(NEW_URL, {"description": "Printeren virker ikke"})
+        resolved = Ticket.objects.get(description="Printeren virker ikke")
         resolved.status, resolved.resolution = Ticket.RESOLVED, "Byttet kabel"
         resolved.save()
         resolved_url = f"/tickets/{resolved.pk}/"
@@ -133,13 +142,18 @@ class OverviewTests(ReportTestCase):
                                  assigned_to=ola, serial_number="OLA-1")
 
         response = self.client.get("/")
-        self.assertContains(response, f'<a href="{NEW_URL}">Meld inn et problem</a>', html=True)
-        self.assertContains(response, "Skjermen er svart")
-        self.assertContains(response, f'href="{open_url}"')
-        self.assertContains(response, f'href="{resolved_url}"')
-        self.assertContains(response, "Løst problem</a> – Løst")
+        links, text = page_links(response), page_text(response)
+        self.assertTrue({NEW_URL, open_url, resolved_url} <= links)
+        self.assertIn("Meld inn et problem", text)
+        self.assertEqual(
+            {(t.description, t.status) for t in response.context["my_tickets"]},
+            {("Skjermen er svart", Ticket.NEW), ("Printeren virker ikke", Ticket.RESOLVED)},
+        )
+        self.assertRegex(text, r"Skjermen er svart\W+Ny\b")
+        self.assertRegex(text, r"Printeren virker ikke\W+Løst\b")
+        self.assertIn("MIN-1", text)
+        self.assertEqual([e.serial_number for e in response.context["my_equipment"]], ["MIN-1"])
         self.assertNotContains(response, "Olas problem")
-        self.assertContains(response, "MIN-1")
         self.assertNotContains(response, "OLA-1")
 
 
@@ -162,7 +176,8 @@ class EquipmentChoiceTests(ReportTestCase):
 
     def test_my_equipment_is_shown_on_the_ticket(self):
         response = self.client.post(NEW_URL, {"description": "Treg", "equipment": self.mine.pk}, follow=True)
-        self.assertContains(response, f"<dd>{self.mine}</dd>", html=True)
+        self.assertEqual(response.context["ticket"].equipment, self.mine)
+        self.assertIn(str(self.mine), page_text(response))
 
     def test_someone_elses_equipment_is_refused(self):
         for equipment in [self.others, self.stock]:

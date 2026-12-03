@@ -7,6 +7,7 @@ from accounts.models import Department, Location
 from accounts.test_user_admin import change_form
 from accounts.tests import make_user
 from inventory.models import Category, Equipment
+from nexus.testing import page_links, page_text
 from support.models import Comment, Ticket
 
 User = get_user_model()
@@ -297,13 +298,16 @@ class OverviewTests(EquipmentTestCase):
 
     def test_manager_sees_counts_for_the_department_with_links_to_the_admin(self):
         page = self.client.get("/")
-        self.assertContains(page, "Åpne henvendelser i avdelingen: 2")
-        self.assertContains(page, "Utstyr i avdelingen: 3")
-        self.assertContains(page, f'href="{TICKETS_URL}?status__in=new,in_progress,waiting"')
-        self.assertContains(page, f'href="{EQUIPMENT_URL}"')
+        self.assertEqual((page.context["department_open_tickets"], page.context["department_equipment"]), (2, 3))
+        self.assertTrue({f"{TICKETS_URL}?status__in=new,in_progress,waiting", EQUIPMENT_URL} <= page_links(page))
+        self.assertRegex(page_text(page), r"henvendelser i avdelingen\D*2\b")
+        self.assertRegex(page_text(page), r"Utstyr i avdelingen\D*3\b")
         listed = self.client.get(f"{TICKETS_URL}?status__in=new,in_progress,waiting").context["cl"].result_list
         self.assertEqual({t.description for t in listed}, {"ola new", "per waiting"})
 
     def test_employees_do_not_see_the_department_counts(self):
         self.client.force_login(self.ola)
-        self.assertNotContains(self.client.get("/"), "i avdelingen")
+        page = self.client.get("/")
+        for key in ["department_open_tickets", "department_equipment"]:
+            self.assertNotIn(key, page.context)
+        self.assertNotIn("i avdelingen", page_text(page))

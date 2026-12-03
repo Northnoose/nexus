@@ -9,9 +9,12 @@ from accounts.models import Department, Location
 from accounts.tests import make_user
 from audit.models import AuditEntry
 from inventory.models import Category, Equipment
+from nexus.testing import page_links, page_text
 from support.models import Ticket
 
 User = get_user_model()
+FIGURE_TEXT = ["Skjermen er svart", "Under behandling", "Venter på melder", "Bergen", "OLA-1", "Ola Hansen",
+               "prioritet", "innlogging"]
 DEMO_PASSWORD = "nexus-demo"
 
 
@@ -20,13 +23,13 @@ class OverviewTests(TestCase):
         self.client.force_login(
             User.objects.create_user(username="kari", first_name="Kari", last_name="Nordmann")
         )
-        self.assertContains(self.client.get("/"), "Innlogget som Kari Nordmann")
+        self.assertIn("Kari Nordmann", page_text(self.client.get("/")))
 
     def test_only_roles_with_admin_access_see_the_link_to_the_admin(self):
         self.client.force_login(make_user("kari"))
-        self.assertNotContains(self.client.get("/"), 'href="/admin/"')
+        self.assertNotIn("/admin/", page_links(self.client.get("/")))
         self.client.force_login(make_user("it", "IT"))
-        self.assertContains(self.client.get("/"), '<a href="/admin/">Administrasjon</a>')
+        self.assertIn("/admin/", page_links(self.client.get("/")))
 
     def test_logging_in_lands_on_the_overview(self):
         User.objects.create_user(username="kari", password="hemmelig-123")
@@ -45,7 +48,7 @@ class PasswordChangeTests(TestCase):
         })
 
     def test_an_employee_changes_their_own_password_from_the_overview(self):
-        self.assertContains(self.client.get("/"), '<a href="/password/">Bytt passord</a>', html=True)
+        self.assertIn("/password/", page_links(self.client.get("/")))
         self.assertRedirects(self.change("blå-elefant-tårn"), "/password/done/")
         self.kari.refresh_from_db()
         self.assertTrue(self.kari.check_password("blå-elefant-tårn"))
@@ -60,21 +63,21 @@ class PasswordChangeTests(TestCase):
 
 class OrganisationOverviewTests(TestCase):
     def setUp(self):
-        oslo = Location.objects.create(name="Oslo")
-        bergen = Location.objects.create(name="Bergen")
-        kari = make_user("kari", location=oslo)
+        self.oslo = Location.objects.create(name="Oslo")
+        self.bergen = Location.objects.create(name="Bergen")
+        kari = make_user("kari", location=self.oslo)
         it = make_user("it", "IT")
         self.unhandled = Ticket.objects.create(reporter=kari, description="Skjermen er svart")
         Ticket.objects.create(reporter=kari, description="Har behandler", handler=it)
         Ticket.objects.create(reporter=kari, description="Jobber med", status=Ticket.IN_PROGRESS)
         Ticket.objects.create(reporter=kari, description="Ferdig", status=Ticket.RESOLVED, resolution="Byttet")
         laptop = Category.objects.create(name="Laptop")
-        Equipment.objects.create(category=laptop, location=oslo, status="in_use", assigned_to=kari)
-        Equipment.objects.create(category=laptop, location=oslo, status="in_use", assigned_to=kari)
-        Equipment.objects.create(category=laptop, location=bergen, status="available")
+        Equipment.objects.create(category=laptop, location=self.oslo, status="in_use", assigned_to=kari)
+        Equipment.objects.create(category=laptop, location=self.oslo, status="in_use", assigned_to=kari)
+        Equipment.objects.create(category=laptop, location=self.bergen, status="available")
         ola = make_user("ola", first_name="Ola", last_name="Hansen")
         self.olas = Equipment.objects.create(
-            category=laptop, location=bergen, status="in_use", assigned_to=ola, serial_number="OLA-1",
+            category=laptop, location=self.bergen, status="in_use", assigned_to=ola, serial_number="OLA-1",
         )
         ola.is_active = False
         ola.save()
@@ -86,83 +89,65 @@ class OrganisationOverviewTests(TestCase):
         self.client.force_login(self.viewers[role])
         return self.client.get("/")
 
-    def test_it_sees_open_tickets_per_status_with_links(self):
+    def assert_organisation_figures(self, response):
+        figures = response.context["organisation"]
+        self.assertEqual(
+            figures["tickets_per_status"],
+            [("new", "Ny", 2), ("in_progress", "Under behandling", 1), ("waiting", "Venter på melder", 0)],
+        )
+        self.assertEqual(list(figures["unhandled_tickets"]), [self.unhandled])
+        self.assertEqual(figures["equipment_statuses"], ["Tilgjengelig", "I bruk", "Til reparasjon", "Kassert"])
+        self.assertEqual(
+            figures["equipment_per_location"], [(self.bergen, [1, 1, 0, 0]), (self.oslo, [0, 2, 0, 0])],
+        )
+        self.assertEqual(list(figures["deactivated_holders_equipment"]), [self.olas])
+        text = page_text(response)
+        for shown in FIGURE_TEXT:
+            with self.subTest(shown=shown):
+                self.assertIn(shown, text)
+        for read_in_order in [r"\bNy\W+2\b", r"Under behandling\W+1\b", r"Venter på melder\W+0\b",
+                              r"Bergen\W+1\W+1\W+0\W+0\b", r"Oslo\W+0\W+2\W+0\W+0\b",
+                              r"prioritet\W+Normal\W+Høy", rf"innlogging\W+{response.context['user'].username}"]:
+            with self.subTest(read_in_order=read_in_order):
+                self.assertRegex(text, read_in_order)
+        self.assertNotIn("Har behandler", text)
+
+    def test_it_sees_the_organisation_figures_with_links_to_the_admin(self):
         response = self.overview_as("IT")
-        for status, label, count in [("new", "Ny", 2), ("in_progress", "Under behandling", 1),
-                                     ("waiting", "Venter på melder", 0)]:
+        self.assert_organisation_figures(response)
+        links = page_links(response)
+        for status in ["new", "in_progress", "waiting"]:
             with self.subTest(status=status):
-                self.assertContains(
-                    response,
-                    f'<tr><th><a href="/admin/support/ticket/?status__exact={status}">{label}</a></th>'
-                    f"<td>{count}</td></tr>",
-                    html=True,
-                )
-
-    def test_it_sees_new_tickets_without_handler_with_links(self):
-        response = self.overview_as("IT")
-        self.assertContains(
-            response,
-            f'<li><a href="/admin/support/ticket/{self.unhandled.pk}/change/">'
-            f"Henvendelse #{self.unhandled.pk}: Skjermen er svart</a></li>",
-            html=True,
-        )
-        self.assertNotContains(response, "Har behandler")
-
-    def test_it_sees_equipment_per_status_and_location(self):
-        response = self.overview_as("IT")
-        self.assertContains(
-            response,
-            "<tr><th>Lokasjon</th><th>Tilgjengelig</th><th>I bruk</th><th>Til reparasjon</th>"
-            "<th>Kassert</th></tr>",
-            html=True,
-        )
-        self.assertContains(response, "<tr><th>Bergen</th><td>1</td><td>1</td><td>0</td><td>0</td></tr>", html=True)
-        self.assertContains(response, "<tr><th>Oslo</th><td>0</td><td>2</td><td>0</td><td>0</td></tr>", html=True)
-
-    def test_it_sees_equipment_held_by_deactivated_users_with_links(self):
-        response = self.overview_as("IT")
-        self.assertContains(
-            response,
-            f'<li><a href="/admin/inventory/equipment/{self.olas.pk}/change/">'
-            f"Laptop #{self.olas.pk} (OLA-1)</a> hos Ola Hansen</li>",
-            html=True,
-        )
+                self.assertIn(f"/admin/support/ticket/?status__exact={status}", links)
+        self.assertIn(f"/admin/support/ticket/{self.unhandled.pk}/change/", links)
+        self.assertIn(f"/admin/inventory/equipment/{self.olas.pk}/change/", links)
 
     def test_it_sees_the_ten_latest_changes(self):
         response = self.overview_as("IT")
-        self.assertContains(response, '<tr class="change">', count=10)
-        self.assertContains(
-            response,
-            f"<td>endret</td><td>Henvendelse #{self.unhandled.pk}</td><td>prioritet</td><td>Normal</td><td>Høy</td>",
-        )
-        self.assertContains(response, "<td>innlogging</td><td>viewer-IT</td>")
+        changes = list(response.context["organisation"]["latest_changes"])
+        self.assertEqual(len(changes), 10)
+        self.assertTrue(any(
+            (e.action, e.object_repr, e.field, e.old_value, e.new_value)
+            == (AuditEntry.CHANGED, f"Henvendelse #{self.unhandled.pk}", "prioritet", "Normal", "Høy")
+            for e in changes
+        ))
+        self.assertTrue(any((e.action, e.object_repr) == (AuditEntry.LOGIN, "viewer-IT") for e in changes))
 
     def test_management_sees_the_same_figures_without_action_links(self):
         response = self.overview_as("Ledelse")
-        for fragment in [
-            "<tr><th>Ny</th><td>2</td></tr>",
-            "<tr><th>Under behandling</th><td>1</td></tr>",
-            "<tr><th>Venter på melder</th><td>0</td></tr>",
-            f"<li>Henvendelse #{self.unhandled.pk}: Skjermen er svart</li>",
-            "<tr><th>Oslo</th><td>0</td><td>2</td><td>0</td><td>0</td></tr>",
-            f"<li>Laptop #{self.olas.pk} (OLA-1) hos Ola Hansen</li>",
-        ]:
-            with self.subTest(fragment=fragment):
-                self.assertContains(response, fragment, html=True)
-        self.assertContains(response, '<tr class="change">', count=10)
+        self.assert_organisation_figures(response)
+        self.assertEqual(len(response.context["organisation"]["latest_changes"]), 10)
         self.assertNotContains(response, "/admin/support/")
         self.assertNotContains(response, "/admin/inventory/")
 
     def test_employees_and_department_managers_do_not_see_the_organisation_figures(self):
         for role in ["Ansatt", "Avdelingsleder"]:
-            response = self.overview_as(role)
-            for heading in ["Åpne henvendelser per status", "Nye henvendelser uten behandler",
-                            "Utstyr per status og lokasjon", "Utstyr hos deaktiverte brukere",
-                            "De ti siste endringene"]:
-                with self.subTest(role=role, heading=heading):
-                    self.assertNotContains(response, heading)
-            self.assertNotContains(response, "Skjermen er svart")
-            self.assertNotContains(response, "OLA-1")
+            with self.subTest(role=role):
+                response = self.overview_as(role)
+                self.assertNotIn("organisation", response.context)
+                text = page_text(response)
+                for hidden in FIGURE_TEXT:
+                    self.assertNotIn(hidden, text)
 
 
 class DemoFixtureTests(TestCase):
@@ -210,7 +195,7 @@ class DemoFixtureTests(TestCase):
         for username, name, role, department in rows:
             with self.subTest(username=username):
                 self.assertTrue(self.client.login(username=username, password=DEMO_PASSWORD))
-                self.assertContains(self.client.get("/"), f"Innlogget som {name}")
+                self.assertIn(name, page_text(self.client.get("/")))
                 user = User.objects.get(username=username)
                 self.assertIn(role, user.groups.values_list("name", flat=True))
                 self.assertEqual(user.department.name, department)

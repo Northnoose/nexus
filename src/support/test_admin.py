@@ -1,10 +1,13 @@
 """Handling tickets in the admin as IT and Ledelse use it: the list, the fields IT sets, the status rules, comments, and no deletion (ADR 0016, 0018)."""
+import re
+
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 
 from accounts.models import Department, Location
 from accounts.tests import make_user
 from inventory.models import Category, Equipment
+from nexus.testing import page_text
 from support.models import Ticket
 
 LIST_URL = "/admin/support/ticket/"
@@ -23,7 +26,7 @@ class TicketAdminTestCase(TestCase):
         self.kari = make_user("kari", first_name="Kari", last_name="Nordmann",
                               department=self.salg, location=self.bergen)
         self.ola = make_user("ola", department=self.drift, location=self.oslo)
-        self.it = make_user("it", "IT")
+        self.it = make_user("it", "IT", first_name="Ivar", last_name="Tangen")
         self.ticket = Ticket.objects.create(reporter=self.kari, description="Skjermen er svart")
         self.client.force_login(self.it)
 
@@ -91,8 +94,16 @@ class HandleTests(TicketAdminTestCase):
         self.assertEqual(response.status_code, 302)
         self.client.force_login(self.kari)
         page = self.client.get(f"/tickets/{self.ticket.pk}/")
-        for value in ["it", "Høy", str(laptop), "Byttet kabel", "Løst"]:
-            self.assertContains(page, f"<dd>{value}</dd>", html=True)
+        shown = page.context["ticket"]
+        self.assertEqual(
+            (shown.handler, shown.get_priority_display(), shown.equipment, shown.resolution, shown.get_status_display()),
+            (self.it, "Høy", laptop, "Byttet kabel", "Løst"),
+        )
+        text = page_text(page)
+        for read_in_order in [r"Behandler\W+Ivar Tangen", r"Prioritet\W+Høy", r"Status\W+Løst",
+                              rf"Utstyr\W+{re.escape(str(laptop))}", r"Løsning\W+Byttet kabel"]:
+            with self.subTest(read_in_order=read_in_order):
+                self.assertRegex(text, read_in_order)
 
     def test_only_users_with_the_role_it_can_be_handler(self):
         response = self.client.post(change_url(self.ticket), self.form(handler=self.ola.pk))
