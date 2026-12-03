@@ -5,12 +5,23 @@
   <h1>Meld inn et problem</h1>
   <p class="lead">Beskriv hva som er galt. Henvendelsen går rett til IT, og du følger den på oversikten.</p>
 </div>
-<form method="post" class="form narrow" novalidate>
-  {% csrf_token %}
-  {{ form }}
-  <div class="form-actions">
-    <button class="btn btn-primary btn-lg" type="submit">Send henvendelsen</button>
-    <a href="{% url 'overview' %}">Avbryt</a>
-  </div>
-</form>
+<div class="report">
+  <form method="post" class="form panel panel-body" novalidate>
+    {% csrf_token %}
+    {{ form }}
+    <div class="form-actions">
+      <button class="btn btn-primary btn-lg" type="submit">Send henvendelsen</button>
+      <a href="{% url 'overview' %}">Avbryt</a>
+    </div>
+  </form>
+  <aside class="next" aria-labelledby="h-next">
+    <h2 id="h-next">Slik går det videre</h2>
+    <ol>
+      <li><svg class="sym ink-blue" aria-hidden="true"><use href="#s-new"/></svg><span><strong>Ny</strong>IT har ikke tatt henvendelsen ennå.</span></li>
+      <li><svg class="sym ink-blue" aria-hidden="true"><use href="#s-progress"/></svg><span><strong>Under behandling</strong>IT jobber med saken.</span></li>
+      <li><svg class="sym ink-amber" aria-hidden="true"><use href="#s-waiting"/></svg><span><strong>Venter på melder</strong>IT trenger svar fra deg. Svar med en kommentar.</span></li>
+      <li><svg class="sym ink-green" aria-hidden="true"><use href="#s-resolved"/></svg><span><strong>Løst</strong>Kommer problemet tilbake, kan du gjenåpne henvendelsen.</span></li>
+    </ol>
+  </aside>
+</div>
 {% endblock %}

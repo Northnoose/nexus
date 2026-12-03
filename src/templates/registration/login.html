@@ -6,7 +6,10 @@
     <h1>Logg inn</h1>
     <form method="post" class="form panel panel-body" novalidate>
       {% csrf_token %}
-      {{ form }}
+      {% if form.non_field_errors %}
+      <div class="errorlist nonfield" role="alert">{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>
+      {% endif %}
+      {% for field in form %}{{ field.as_field_group }}{% endfor %}
       <input type="hidden" name="next" value="{{ next }}">
       <button class="btn btn-primary btn-lg" type="submit">Logg inn</button>
     </form>

@@ -45,6 +45,12 @@ class LoginRequiredTests(TestCase):
     def test_login_page_is_open(self):
         self.assertEqual(self.client.get("/login/").status_code, 200)
 
+    def test_a_failed_login_announces_the_error_instead_of_focusing_the_username(self):
+        self.assertIn("autofocus", self.client.get("/login/").context["form"].fields["username"].widget.attrs)
+        response = self.client.post("/login/", {"username": "kari", "password": "feil"})
+        self.assertNotIn("autofocus", response.context["form"].fields["username"].widget.attrs)
+        self.assertContains(response, 'role="alert"')
+
     def test_anonymous_visitor_is_sent_to_login_from_other_pages(self):
         for url, back_to in [
             ("/", "/"),

@@ -11,14 +11,17 @@ class ReportForm(forms.ModelForm):
     class Meta:
         model = Ticket
         fields = ["description", "equipment"]
-        labels = {"description": "Hva er problemet?", "equipment": "Gjelder det utstyret ditt?"}
+        labels = {"description": "Hva er problemet?", "equipment": "Gjelder det noe av utstyret ditt? (valgfritt)"}
+        help_texts = {"description": "Skriv hva du prøvde å gjøre, hva som skjedde, og eventuelle feilmeldinger."}
 
     def __init__(self, *args, user, **kwargs):
-        """Offer only the reporter's own equipment that is not retired (ADR 0017)."""
+        """Offer only the reporter's own equipment that is not retired (ADR 0017), with a plain-words empty choice."""
+        kwargs.setdefault("label_suffix", "")
         super().__init__(*args, **kwargs)
         self.fields["equipment"].queryset = Equipment.objects.filter(assigned_to=user).exclude(
             status=Equipment.RETIRED
         )
+        self.fields["equipment"].empty_label = "Nei / vet ikke"
 
 
 class CommentForm(forms.ModelForm):
@@ -26,6 +29,11 @@ class CommentForm(forms.ModelForm):
         model = Comment
         fields = ["text"]
         labels = {"text": "Ny kommentar"}
+
+    def __init__(self, *args, **kwargs):
+        """Drop the colon after the label."""
+        kwargs.setdefault("label_suffix", "")
+        super().__init__(*args, **kwargs)
 
 
 def report(request):

@@ -62,7 +62,9 @@ class PasswordChangeTests(TestCase):
 
     def test_an_employee_changes_their_own_password_from_the_overview(self):
         self.assertIn("/password/", page_links(self.client.get("/")))
-        self.assertRedirects(self.change("blå-elefant-tårn"), "/password/done/")
+        response = self.change("blå-elefant-tårn")
+        self.assertRedirects(response, "/", fetch_redirect_response=False)
+        self.assertIn("Passordet er byttet.", page_text(self.client.get(response.url)))
         self.kari.refresh_from_db()
         self.assertTrue(self.kari.check_password("blå-elefant-tårn"))
 

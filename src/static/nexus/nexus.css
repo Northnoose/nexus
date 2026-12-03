@@ -165,7 +165,7 @@ svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor;
 .form .helptext { font-size: var(--fs-sm); color: var(--ink-2); max-width: 68ch; }
 .form .helptext ul { margin: var(--s-1) 0 0; padding-left: 1.2em; }
 .errorlist { list-style: none; margin: 0; padding: 0; color: var(--red); font-size: var(--fs-sm); font-weight: 500; }
-.errorlist li::before { content: "Feil: "; }
+.errorlist li::before, .errorlist.nonfield p::before { content: "Feil: "; }
 .errorlist.nonfield {
   padding: var(--s-3) var(--s-4); background: var(--red-tint); border: 1px solid var(--red-strong);
   border-radius: var(--r-3); font-size: var(--fs-base);
@@ -189,6 +189,22 @@ svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor;
 .form-actions { display: flex; flex-wrap: wrap; gap: var(--s-3) var(--s-4); align-items: center; margin-top: var(--s-1); }
 @media (max-width: 860px) {
   .form-actions .btn-primary { flex: 1; }
+}
+
+/* Report form and its status legend */
+.report { display: grid; grid-template-columns: minmax(0, 600px) minmax(0, 300px); gap: var(--s-8); align-items: start; }
+.next h2 { font-size: var(--fs-base); margin-bottom: var(--s-2); }
+.next ol { list-style: none; margin: 0; padding: 0; }
+.next li {
+  display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: var(--s-2); padding: var(--s-3) 0;
+  border-top: 1px solid var(--rule); font-size: var(--fs-sm); color: var(--ink-2);
+}
+.next li .sym { margin-top: 4px; }
+.next li strong { display: block; color: var(--ink); font-weight: 600; }
+.ink-blue { color: var(--blue); } .ink-green { color: var(--green); } .ink-amber { color: var(--amber); }
+.ink-grey { color: var(--grey); } .ink-red { color: var(--red); }
+@media (max-width: 860px) {
+  .report { grid-template-columns: minmax(0, 1fr); gap: var(--s-6); }
 }
 
 /* Messages */
