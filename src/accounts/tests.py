@@ -4,6 +4,7 @@ from django.contrib.auth.models import Group
 from django.test import TestCase
 
 from accounts.models import Department, Location
+from nexus.testing import page_text
 
 User = get_user_model()
 
@@ -50,6 +51,13 @@ class LoginRequiredTests(TestCase):
         response = self.client.post("/login/", {"username": "kari", "password": "feil"})
         self.assertNotIn("autofocus", response.context["form"].fields["username"].widget.attrs)
         self.assertContains(response, 'role="alert"')
+
+    def test_logging_out_says_so_on_the_login_page(self):
+        self.client.force_login(make_user("kari"))
+        response = self.client.post("/logout/", follow=True)
+        self.assertEqual(response.redirect_chain[-1][0], "/login/?utlogget=1")
+        self.assertIn("Du er logget ut.", page_text(response))
+        self.assertNotIn("Du er logget ut.", page_text(self.client.get("/login/")))
 
     def test_anonymous_visitor_is_sent_to_login_from_other_pages(self):
         for url, back_to in [
