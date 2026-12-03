@@ -235,18 +235,6 @@ svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor;
 /* Panels, sections and tables */
 .panel { background: var(--panel); border: 1px solid var(--rule); border-radius: var(--r-3); min-width: 0; }
 .panel-body { padding: var(--s-5); }
-.flow { display: grid; gap: var(--s-6); max-width: 1040px; }
-.flow section { display: grid; gap: var(--s-3); }
-.flow ul { margin: 0; padding-left: 1.2em; display: grid; gap: var(--s-1); }
-.flow table { border-collapse: collapse; font-size: var(--fs-sm); background: var(--panel); border: 1px solid var(--rule); }
-.flow th, .flow td { padding: var(--s-2) var(--s-3); border-bottom: 1px solid var(--rule); text-align: left; white-space: nowrap; }
-.flow th { font-weight: 500; }
-.flow td { font-variant-numeric: tabular-nums; }
-.flow .table-wrap { overflow-x: auto; }
-.flow dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0 var(--s-5); margin: 0; }
-.flow dt, .flow dd { margin: 0; padding: var(--s-2) 0; border-bottom: 1px solid var(--rule); }
-.flow dt { color: var(--ink-3); }
-.flow article { padding: var(--s-3) 0; border-bottom: 1px solid var(--rule); display: grid; gap: var(--s-1); }
 .muted { color: var(--ink-3); }
 
 /* Overview */
@@ -348,6 +336,42 @@ table.data { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
   .matrix .retired { display: none; }
   .matrix thead th .sym { display: none; }
   .feed .detail { white-space: normal; }
+}
+
+/* Ticket page */
+.page-narrow { max-width: 1040px; }
+.title-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); }
+.path { list-style: none; margin: var(--s-4) 0 var(--s-2); padding: 0; display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-4); font-size: var(--fs-sm); color: var(--ink-3); }
+.path li { display: flex; align-items: center; gap: 6px; }
+.path li + li::before { content: ""; width: 16px; height: 1px; background: var(--rule-strong); margin-right: var(--s-1); }
+.path li[aria-current="step"] { color: var(--ink); font-weight: 600; }
+.explain { margin-bottom: var(--s-6); max-width: 68ch; color: var(--ink-2); }
+.ticket { display: grid; grid-template-columns: minmax(0, 1fr) 300px; grid-template-areas: "desc facts" "talk facts"; gap: var(--s-5) var(--s-6); align-items: start; }
+.ticket .desc { grid-area: desc; display: grid; gap: var(--s-5); }
+.resolution { border-color: var(--green-strong); }
+.resolution .panel-head { background: var(--green-tint); color: var(--green-deep); border-bottom-color: var(--green-strong); border-radius: var(--r-3) var(--r-3) 0 0; }
+.ticket .facts-panel { grid-area: facts; }
+.ticket .talk { grid-area: talk; display: grid; gap: var(--s-3); }
+.desc .panel-body, .resolution .panel-body { font-size: var(--fs-md); line-height: 1.55; max-width: 68ch; overflow-wrap: anywhere; }
+.facts { display: grid; grid-template-columns: 96px minmax(0, 1fr); margin: 0; padding: var(--s-1) var(--s-4); font-size: var(--fs-sm); }
+.facts dt, .facts dd { margin: 0; padding: 9px 0; border-bottom: 1px solid var(--rule); }
+.facts dt { color: var(--ink-3); }
+.facts dd { overflow-wrap: anywhere; }
+.facts > :nth-last-child(-n+2) { border-bottom: 0; }
+.facts-panel .panel-foot { padding: var(--s-3) var(--s-4); }
+.unset { color: var(--ink-3); font-style: italic; }
+.section-title { display: flex; align-items: baseline; gap: var(--s-2); }
+.section-title h2 { font-size: var(--fs-md); }
+.thread-empty { padding: var(--s-4); border: 1px dashed var(--rule-strong); border-radius: var(--r-3); color: var(--ink-3); font-style: italic; }
+.comment { padding: var(--s-3) var(--s-4); background: var(--panel); border: 1px solid var(--rule); border-radius: var(--r-3); display: grid; gap: var(--s-1); max-width: 68ch; }
+.comment.own { background: var(--paper-2); }
+.comment h3 { font-size: var(--fs-sm); display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: baseline; }
+.comment time { font-weight: 400; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.comment p { overflow-wrap: anywhere; }
+.talk .form textarea { min-height: 112px; height: 112px; }
+@media (max-width: 860px) {
+  .ticket { grid-template-columns: minmax(0, 1fr); grid-template-areas: "desc" "facts" "talk"; }
+  .path li + li::before { display: none; }
 }
 
 /* Sign-in page */

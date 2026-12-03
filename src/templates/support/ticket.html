@@ -1,45 +1,69 @@
 {% extends "base.html" %}
+{% load nexus_ui %}
 {% block title %}{{ ticket }}{% endblock %}
 {% block content %}
-<div class="page-head"><h1>{{ ticket }}</h1></div>
-<div class="flow">
-  <dl>
-    <dt>Hva er problemet?</dt><dd>{{ ticket.description|linebreaksbr }}</dd>
-    <dt>Utstyr</dt><dd>{{ ticket.equipment|default:"–" }}</dd>
-    <dt>Melder</dt><dd>{{ ticket.reporter.display_name }}</dd>
-    <dt>Opprettet</dt><dd>{{ ticket.created }}</dd>
-    <dt>Avdeling</dt><dd>{{ ticket.department|default:"–" }}</dd>
-    <dt>Lokasjon</dt><dd>{{ ticket.location|default:"–" }}</dd>
-    <dt>Status</dt><dd>{{ ticket.get_status_display }}</dd>
-    <dt>Prioritet</dt><dd>{{ ticket.get_priority_display }}</dd>
-    <dt>Behandler</dt><dd>{% if ticket.handler %}{{ ticket.handler.display_name }}{% else %}–{% endif %}</dd>
-    <dt>Løsning</dt><dd>{{ ticket.resolution|linebreaksbr|default:"–" }}</dd>
-  </dl>
-  {% if ticket.status == "resolved" %}
-  <form method="post">
-    {% csrf_token %}
-    <button class="btn btn-secondary" type="submit" name="reopen" value="1">Gjenåpne henvendelsen</button>
-  </form>
-  {% endif %}
-  <section>
-    <h2>Kommentarer</h2>
-    {% for comment in ticket.comments.all %}
-    <article>
-      <p><strong>{{ comment.author.display_name }}</strong>, {{ comment.created }}</p>
-      <p>{{ comment.text|linebreaksbr }}</p>
-    </article>
-    {% empty %}
-    <p class="muted">Ingen kommentarer ennå.</p>
+<div class="page-narrow">
+  <div class="title-row">
+    <h1>{{ ticket }}</h1>
+    {% ticket_status ticket %}
+  </div>
+  <ol class="path" aria-label="Status">
+    {% for status, label in statuses %}
+    <li{% if status == ticket.status %} aria-current="step"{% endif %}>{% legend_symbol "ticket" status %}{{ label }}</li>
     {% endfor %}
-    {% if form is not None %}
-    <form method="post" class="form narrow" novalidate>
-      {% csrf_token %}
-      {{ form }}
-      <div class="form-actions"><button class="btn btn-primary" type="submit">Send kommentar</button></div>
-    </form>
-    {% else %}
-    <p>Henvendelsen er løst. Gjenåpne den for å skrive en kommentar.</p>
-    {% endif %}
-  </section>
+  </ol>
+  <p class="explain">{{ next_step }}</p>
+  <div class="ticket">
+    <div class="desc">
+      {% if ticket.status == "resolved" %}
+      <section class="panel resolution" aria-labelledby="h-res">
+        <div class="panel-head"><h2 id="h-res">Løsning</h2></div>
+        <div class="panel-body">{{ ticket.resolution|linebreaksbr }}</div>
+      </section>
+      {% endif %}
+      <section class="panel" aria-labelledby="h-desc">
+        <div class="panel-head"><h2 id="h-desc">Beskrivelse</h2></div>
+        <div class="panel-body">{{ ticket.description|linebreaksbr }}</div>
+      </section>
+    </div>
+    <section class="panel facts-panel" aria-labelledby="h-facts">
+      <div class="panel-head"><h2 id="h-facts">Detaljer</h2></div>
+      <dl class="facts">
+        <dt>Status</dt><dd>{% ticket_status ticket %}</dd>
+        <dt>Prioritet</dt><dd>{% priority ticket %}</dd>
+        <dt>Behandler</dt><dd>{% if ticket.handler %}{{ ticket.handler.display_name }}{% else %}<span class="unset">Ikke tildelt ennå</span>{% endif %}</dd>
+        {% if ticket.equipment %}<dt>Utstyr</dt><dd>{{ ticket.equipment }}</dd>{% endif %}
+        <dt>Meldt</dt><dd><time datetime="{{ ticket.created|date:'c' }}">{{ ticket.created|date:"j. F Y \k\l. H:i" }}</time></dd>
+        {% if ticket.department %}<dt>Avdeling</dt><dd>{{ ticket.department }}</dd>{% endif %}
+        {% if ticket.location %}<dt>Lokasjon</dt><dd>{{ ticket.location }}</dd>{% endif %}
+      </dl>
+      {% if ticket.status == "resolved" %}
+      <form method="post" class="panel-foot">
+        {% csrf_token %}
+        <button class="btn btn-secondary" type="submit" name="reopen" value="1">Gjenåpne henvendelsen</button>
+      </form>
+      {% endif %}
+    </section>
+    <section class="talk" aria-labelledby="h-talk">
+      <div class="section-title"><h2 id="h-talk">Kommentarer</h2><span class="muted">{{ ticket.comments.count }}</span></div>
+      {% for comment in ticket.comments.all %}
+      <article class="comment{% if comment.author_id == ticket.reporter_id %} own{% endif %}">
+        <h3>{{ comment.author.display_name }} <time datetime="{{ comment.created|date:'c' }}">{{ comment.created|date:"j. F Y \k\l. H:i" }}</time></h3>
+        <p>{{ comment.text|linebreaksbr }}</p>
+      </article>
+      {% empty %}
+      <p class="thread-empty">Ingen kommentarer ennå. Svar fra IT kommer her.</p>
+      {% endfor %}
+      {% if form is not None %}
+      <form method="post" class="form panel panel-body" novalidate>
+        {% csrf_token %}
+        {{ form }}
+        <div class="form-actions"><button class="btn btn-primary" type="submit">Send kommentar</button></div>
+      </form>
+      {% else %}
+      <p class="muted">Henvendelsen er løst. Gjenåpne den for å skrive en kommentar.</p>
+      {% endif %}
+    </section>
+  </div>
 </div>
 {% endblock %}

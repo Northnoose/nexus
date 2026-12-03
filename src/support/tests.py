@@ -74,6 +74,27 @@ class ReporterStatusTests(ReportTestCase):
         self.assertEqual(response.context["ticket"].status, Ticket.IN_PROGRESS)
         self.assertRegex(page_text(response), r"Status\W+Under behandling")
 
+    def test_the_page_says_what_happens_next_for_each_status(self):
+        for status, words in [(Ticket.NEW, "IT har ikke tatt henvendelsen ennå."),
+                              (Ticket.IN_PROGRESS, "IT jobber med saken."),
+                              (Ticket.WAITING, "IT trenger svar fra deg."),
+                              (Ticket.RESOLVED, "IT har løst henvendelsen.")]:
+            with self.subTest(status=status):
+                self.set_status(status, "Byttet kabel" if status == Ticket.RESOLVED else "")
+                self.assertIn(words, page_text(self.client.get(self.url)))
+
+    def test_an_unassigned_ticket_says_so(self):
+        self.assertRegex(page_text(self.client.get(self.url)), r"Behandler\W+Ikke tildelt ennå")
+
+    def test_commenting_and_reopening_are_confirmed(self):
+        response = self.client.post(self.url, {"text": "Fortsatt svart"}, follow=True)
+        self.assertIn("Kommentaren er sendt.", page_text(response))
+        self.set_status(Ticket.RESOLVED, "Byttet kabel")
+        response = self.client.post(self.url, {"reopen": "1"}, follow=True)
+        self.assertIn("Henvendelsen er gjenåpnet.", page_text(response))
+        response = self.client.post(self.url, {"reopen": "1"}, follow=True)
+        self.assertNotIn("Henvendelsen er gjenåpnet.", page_text(response))
+
     def test_a_comment_leaves_other_statuses_alone(self):
         for status in [Ticket.NEW, Ticket.IN_PROGRESS]:
             with self.subTest(status=status):

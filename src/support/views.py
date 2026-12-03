@@ -24,6 +24,14 @@ class ReportForm(forms.ModelForm):
         self.fields["equipment"].empty_label = "Nei / vet ikke"
 
 
+NEXT_STEP = {
+    Ticket.NEW: "IT har ikke tatt henvendelsen ennå. Når noen tar den, blir status Under behandling.",
+    Ticket.IN_PROGRESS: "IT jobber med saken. Trenger IT svar fra deg, blir status Venter på melder.",
+    Ticket.WAITING: "IT trenger svar fra deg. Skriv en kommentar under, så går henvendelsen tilbake til Under behandling.",
+    Ticket.RESOLVED: "IT har løst henvendelsen. Kommer problemet tilbake, kan du gjenåpne den.",
+}
+
+
 class CommentForm(forms.ModelForm):
     class Meta:
         model = Comment
@@ -51,6 +59,8 @@ def ticket(request, pk):
     """Show a ticket and its comments to its reporter, who may comment on an open ticket or reopen a resolved one; everyone else gets 404, so its existence is not revealed."""
     ticket = get_object_or_404(Ticket, pk=pk, reporter=request.user)
     if "reopen" in request.POST:
+        if ticket.status == Ticket.RESOLVED:
+            messages.success(request, "Henvendelsen er gjenåpnet.")
         ticket.reopen()
         return redirect("ticket", pk=pk)
     form = None if ticket.status == Ticket.RESOLVED else CommentForm(request.POST or None)
@@ -58,5 +68,8 @@ def ticket(request, pk):
         form.instance.ticket, form.instance.author = ticket, request.user
         form.save()
         ticket.commented_by(request.user)
+        messages.success(request, "Kommentaren er sendt.")
         return redirect("ticket", pk=pk)
-    return render(request, "support/ticket.html", {"ticket": ticket, "form": form})
+    return render(request, "support/ticket.html", {
+        "ticket": ticket, "form": form, "next_step": NEXT_STEP[ticket.status], "statuses": Ticket.STATUSES,
+    })
