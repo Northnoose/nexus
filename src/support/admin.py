@@ -6,6 +6,7 @@ from django.utils.text import Truncator
 from accounts.admin import NoDeleteAdmin
 from accounts.admin_people import PersonFilter, name_people
 from accounts.roles import IT, in_own_department, is_department_scoped
+from inventory.models import Equipment
 from support.models import Comment, Ticket
 from support.templatetags.nexus_ui import priority, render_badge, ticket_status
 
@@ -122,6 +123,12 @@ class TicketAdmin(NoDeleteAdmin):
             widget = formfield.widget
             widget.can_add_related = widget.can_change_related = widget.can_view_related = False
         return formfield
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        """Load each equipment option's category in the same query, since its name includes the category."""
+        if db_field.name == "equipment":
+            kwargs["queryset"] = Equipment.objects.select_related("category")
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
     def get_queryset(self, request):
         """Show Avdelingsleder only the tickets reported from their department, by the copy taken at reporting (ADR 0014)."""

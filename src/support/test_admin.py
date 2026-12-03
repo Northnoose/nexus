@@ -2,7 +2,9 @@
 import re
 
 from django.contrib.auth import get_user_model
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 
 from accounts.models import Department, Location
 from accounts.tests import make_user
@@ -264,3 +266,18 @@ class PeopleByNameTests(TicketAdminTestCase):
         self.assertEqual((entry.performed_by, entry.new_value), ("it", "it"))
         page = self.client.get("/admin/audit/auditentry/", {"field": "behandler"})
         self.assertRegex(page_text(page), r"Ivar Tangen\W+endret")
+
+
+class FormQueryTests(TicketAdminTestCase):
+    def queries_to_open_the_form(self):
+        with CaptureQueriesContext(connection) as captured:
+            self.assertEqual(self.client.get(change_url(self.ticket)).status_code, 200)
+        return len(captured)
+
+    def test_opening_a_ticket_costs_the_same_queries_with_more_equipment(self):
+        for name in ("Bærbar", "Skjerm", "Telefon"):
+            Equipment.objects.create(category=Category.objects.create(name=name), location=self.oslo)
+        before = self.queries_to_open_the_form()
+        for category in Category.objects.all():
+            Equipment.objects.bulk_create(Equipment(category=category, location=self.oslo) for _ in range(5))
+        self.assertEqual(self.queries_to_open_the_form(), before)

@@ -35,6 +35,10 @@ class AuditEntry(models.Model):
 
     class Meta:
         ordering = ["-timestamp", "-id"]
+        indexes = [
+            models.Index(fields=["-timestamp", "-id"], name="audit_newest_first"),
+            models.Index(fields=["object_type", "object_id"], name="audit_object_history"),
+        ]
         verbose_name = "loggpost"
         verbose_name_plural = "loggposter"
 
