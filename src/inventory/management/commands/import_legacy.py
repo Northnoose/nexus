@@ -1,4 +1,4 @@
-"""Task C migration: reads the legacy equipment export in data/raw/, writes data/clean/ by the rules in ADR 0021-0030, and loads the clean rows into the database once (ADR 0020)."""
+"""Task C migration: reads the legacy equipment export in data/raw/, judges it by the rules in ADR 0021-0030, and loads the clean rows into the database and writes data/clean/ once (ADR 0020, 0034)."""
 import csv
 import re
 from dataclasses import dataclass, field
@@ -79,8 +79,9 @@ def judge(values, lookups):
     reasons, notes = [], []
     raw_id, category, location_name, holder = values["ID"], values["Utstyr"], values["Lokasjon"], values["Ansvarlig"]
     legacy_id = int(raw_id) if INTEGER.fullmatch(raw_id) else None
-    if legacy_id is None:
+    if not legacy_id:
         reasons.append(f"ugyldig ID '{raw_id}'")
+        legacy_id = None
     elif legacy_id < 0:
         legacy_id = -legacy_id
         notes.append(f"Opprinnelig ID {raw_id}")
@@ -148,6 +149,26 @@ def judge_same_ids(judged, export):
                 judgement.notes.insert(0, f"Gammel ID {legacy_id} brukt på to enheter i gammelt register")
 
 
+def model_errors(judgement):
+    """The reasons the models would refuse an otherwise accepted row, such as an ID out of range or a too long category, so the row is rejected instead of stopping the load."""
+    reasons = []
+    try:
+        Category._meta.get_field("name").clean(judgement.category, None)
+    except ValidationError as error:
+        reasons.extend(f"kategori: {message}" for message in error.messages)
+    try:
+        judgement.equipment(None).full_clean(exclude=["category"])
+    except ValidationError as error:
+        reasons.extend(error.messages)
+    return reasons
+
+
+def first_line(reader, row):
+    """The export line a row starts on: DictReader skips blank lines and a quoted value may span lines, so count back from the line the row ended on."""
+    values = [value for value in row.values() if isinstance(value, str)] + list(row.get(None) or [])
+    return reader.line_num - sum(value.count("\n") for value in values)
+
+
 def write_csv(path, columns, rows):
     """Write rows of dicts to path, replacing what was there."""
     with open(path, "w", encoding="utf-8", newline="") as f:
@@ -170,24 +191,46 @@ def load(accepted):
             except ValidationError as error:
                 raise CommandError(
                     f"Utstyret med gammel ID {judgement.legacy_id} ble avvist av modellen: "
-                    f"{'; '.join(error.messages)}. Ingenting ble lastet inn i databasen."
+                    f"{'; '.join(error.messages)}. Ingenting ble lastet inn i databasen, og ingen filer ble skrevet."
                 ) from error
             equipment.save()
 
 
 class Command(BaseCommand):
     help = (
-        "Importer utstyrseksporten fra data/raw/, skriv equipment.csv og rejected-rows.csv til data/clean/ "
-        "og last utstyret inn i databasen én gang."
+        "Importer utstyrseksporten fra data/raw/: last utstyret inn i databasen og skriv equipment.csv og "
+        "rejected-rows.csv til data/clean/, én gang."
     )
 
     def handle(self, *args, **options):
-        """Read the export, judge every row, rewrite both CSV files, and load the clean rows unless already loaded."""
+        """Read the export, judge every row, load the clean rows and then write both CSV files; when the import is already loaded, change nothing, so the files keep describing what was loaded."""
+        if Equipment.objects.filter(legacy_id__isnull=False).exists():
+            self.stdout.write(
+                "Importen er allerede lastet inn, fordi det finnes utstyr med gammel ID. Ingenting ble lastet inn "
+                "eller skrevet, og filene i data/clean/ viser fortsatt importen som ble lastet inn."
+            )
+            return
         raw = settings.LEGACY_RAW_DIR / "equipment-export.csv"
         if not raw.exists():
             raise CommandError(f"Fant ikke {raw}")
-        with open(raw, encoding="utf-8-sig", newline="") as f:
-            originals = list(csv.DictReader(f))
+        try:
+            with open(raw, encoding="utf-8-sig", newline="") as f:
+                reader = csv.DictReader(f)
+                missing = [column for column in EXPORT_COLUMNS if column not in (reader.fieldnames or [])]
+                if missing:
+                    raise CommandError(
+                        f"Eksporten mangler kolonnene {', '.join(missing)}. Fant {reader.fieldnames}. "
+                        "Eksporten må være kommaseparert med kolonnene "
+                        f"{', '.join(EXPORT_COLUMNS)}. Ingen filer ble skrevet."
+                    )
+                originals, lines = [], []
+                for row in reader:
+                    originals.append(row)
+                    lines.append(first_line(reader, row))
+        except UnicodeDecodeError as error:
+            raise CommandError(
+                f"{raw} er ikke UTF-8. Lagre eksporten som «CSV UTF-8» og kjør på nytt. Ingen filer ble skrevet."
+            ) from error
         export = [{column: (row.get(column) or "").strip() for column in EXPORT_COLUMNS} for row in originals]
         lookups = {
             "ids": {int(row["ID"]) for row in export if INTEGER.fullmatch(row["ID"])},
@@ -197,9 +240,15 @@ class Command(BaseCommand):
             "categories": {key: found[0].name for key, found in by_name(Category.objects.all(), "name").items()},
         }
         judged = [judge(values, lookups) for values in export]
+        for judgement, original in zip(judged, originals):
+            if None in original:
+                judgement.reasons.append(f"{len(original[None])} verdi(er) for mye")
         judge_same_ids(judged, export)
+        for judgement in judged:
+            if not judgement.reasons:
+                judgement.reasons.extend(model_errors(judgement))
         rejected, accepted = [], []
-        for line, (judgement, original) in enumerate(zip(judged, originals), start=2):
+        for line, judgement, original in zip(lines, judged, originals):
             if judgement.reasons:
                 rejected.append({
                     "linje": line, **{column: original.get(column) or "" for column in EXPORT_COLUMNS},
@@ -207,13 +256,9 @@ class Command(BaseCommand):
                 })
             else:
                 accepted.append(judgement)
+        load(accepted)
         clean = settings.LEGACY_CLEAN_DIR
         clean.mkdir(parents=True, exist_ok=True)
         write_csv(clean / "equipment.csv", EQUIPMENT_COLUMNS, [judgement.row() for judgement in accepted])
         write_csv(clean / "rejected-rows.csv", REJECTED_COLUMNS, rejected)
-        if Equipment.objects.filter(legacy_id__isnull=False).exists():
-            loaded = "Innlastingen i databasen ble hoppet over fordi det allerede finnes utstyr med gammel ID."
-        else:
-            load(accepted)
-            loaded = "Lastet inn i databasen."
-        self.stdout.write(f"{len(accepted)} importert, {len(rejected)} avvist. {loaded}")
+        self.stdout.write(f"{len(accepted)} importert, {len(rejected)} avvist. Lastet inn i databasen.")

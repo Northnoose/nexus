@@ -72,6 +72,15 @@ class LoginTests(TestCase):
             ).exists()
         )
 
+    def test_failed_login_with_an_unknown_username_stores_no_username(self):
+        self.client.post("/login/", {"username": "riktig-passord-1", "password": "x"})
+        self.client.force_login(self.it)
+        self.assertEqual(
+            log_rows(self.client, action="login_failed"),
+            [("system", "mislykket innlogging", "(ukjent brukernavn)", "", "", "")],
+        )
+        self.assertFalse(AuditEntry.objects.filter(object_repr__contains="riktig-passord").exists())
+
 
 class ReadOnlyTests(TestCase):
     def setUp(self):

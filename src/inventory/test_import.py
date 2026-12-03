@@ -125,13 +125,12 @@ class AttachedExportTests(ImportTestCase):
             (1010, "Router", "I bruk", "Trondheim", "", "IT", ""),
         ])
 
-    def test_two_runs_give_equal_files_and_load_nothing_twice(self):
+    def test_a_second_run_changes_neither_files_nor_database(self):
         self.run_attached()
         first = [(self.clean / name).read_bytes() for name in ("equipment.csv", "rejected-rows.csv")]
-        (self.clean / "equipment.csv").unlink()
         output = self.run_attached()
         self.assertEqual([(self.clean / name).read_bytes() for name in ("equipment.csv", "rejected-rows.csv")], first)
-        self.assertIn("8 importert, 2 avvist. Innlastingen i databasen ble hoppet over", output)
+        self.assertIn("Importen er allerede lastet inn", output)
         self.client.force_login(make_user("it-admin", "IT"))
         self.assertEqual(len(equipment_rows(self.client)), 8)
 
@@ -316,13 +315,6 @@ class LoadTests(RuleTestCase):
             [(row[0], row[1]) for row in equipment_rows(self.client)], [(1, "Laptop"), (2, "Laptop")]
         )
 
-    def test_a_row_the_model_refuses_stops_the_load_and_leaves_nothing(self):
-        too_large = 2**63
-        with self.assertRaisesMessage(CommandError, f"gammel ID {too_large}"):
-            self.run_import(["1,Laptop,Oslo,,Available", f"{too_large},Router,Oslo,,Available"])
-        self.assertEqual(equipment_rows(self.client), [])
-        self.assertNotContains(self.client.get("/admin/inventory/category/"), "Laptop")
-
     def test_imported_records_are_logged_with_actor_import(self):
         self.run_import(["1001,router,Oslo,IT,Active"])
         rows = log_rows(self.client, object_type="utstyr")
@@ -330,11 +322,11 @@ class LoadTests(RuleTestCase):
         self.assertIn(("import", "opprettet", "Router #1", "ansvarlig avdeling", "", "IT"), rows)
         self.assertIn(("import", "opprettet", "Router", "navn", "", "Router"), log_rows(self.client, object_type="kategori"))
 
-    def test_existing_equipment_with_legacy_id_skips_the_load_but_still_writes_the_files(self):
+    def test_existing_equipment_with_legacy_id_skips_both_the_load_and_the_files(self):
         self.run_import(["1,Laptop,Oslo,,Available"])
         output = self.run_import(["2,Monitor,Oslo,,Available"])
-        self.assertIn("1 importert, 0 avvist. Innlastingen i databasen ble hoppet over", output)
-        self.assertEqual([row["gammel_id"] for row in self.equipment()], ["2"])
+        self.assertIn("Importen er allerede lastet inn", output)
+        self.assertEqual([row["gammel_id"] for row in self.equipment()], ["1"])
         self.assertEqual([row[0] for row in equipment_rows(self.client)], [1])
 
     def test_equipment_without_legacy_id_does_not_block_the_load(self):
@@ -343,7 +335,7 @@ class LoadTests(RuleTestCase):
         self.assertIn("Lastet inn i databasen", output)
         self.assertEqual([row[0] for row in equipment_rows(self.client)], [None, 1])
 
-    def test_a_failure_while_loading_leaves_nothing_in_the_database(self):
+    def test_a_failure_while_loading_leaves_nothing_in_the_database_or_the_files(self):
         def fail_on_second(sender, instance, created, **kwargs):
             if instance.legacy_id == 2:
                 raise RuntimeError("disk full")
@@ -354,3 +346,55 @@ class LoadTests(RuleTestCase):
             self.run_import(["1,Laptop,Oslo,,Available", "2,router,Oslo,,Available"])
         self.assertEqual(equipment_rows(self.client), [])
         self.assertNotContains(self.client.get("/admin/inventory/category/"), "Laptop")
+        self.assertFalse(self.clean.exists())
+
+
+class FormatTests(ImportTestCase):
+    def assert_refused_without_writing(self, content, message):
+        (self.raw / "equipment-export.csv").write_bytes(content)
+        with self.assertRaisesMessage(CommandError, message):
+            call_command("import_legacy", stdout=io.StringIO())
+        self.assertFalse(self.clean.exists())
+
+    def test_semicolon_separated_export_is_refused(self):
+        self.assert_refused_without_writing(
+            "ID;Utstyr;Lokasjon;Ansvarlig;Status\n1001;Laptop;Oslo;Erik;Active\n".encode("utf-8"),
+            "Eksporten mangler kolonnene ID, Utstyr, Lokasjon, Ansvarlig, Status.",
+        )
+
+    def test_export_that_is_not_utf8_is_refused(self):
+        self.assert_refused_without_writing(
+            (HEADER + "1001,Laptop,Tromsø,Erik,Active\n").encode("cp1252"), "er ikke UTF-8",
+        )
+
+
+class SafeLoadTests(RuleTestCase):
+    def test_line_numbers_count_blank_lines_and_values_over_several_lines(self):
+        self.run_import(["1001,Laptop,Oslo,Erik,Active", "", '1002,"Lap', 'top",Oslo,Erik,Unknown', "1003,,Oslo,Erik,Active"])
+        self.assertEqual(set(self.reasons()), {"4", "6"})
+
+    def test_rows_the_model_refuses_are_rejected_and_the_rest_loaded(self):
+        output = self.run_import([
+            "1001,Laptop,Oslo,Erik,Active",
+            "99999999999999999999,Laptop,Oslo,Erik,Active",
+            f"1002,{'X' * 101},Oslo,Erik,Active",
+            "0,Laptop,Oslo,Erik,Active",
+            "1003,Laptop,Oslo,Erik,Active,ekstra",
+        ])
+        self.assertIn("1 importert, 4 avvist. Lastet inn i databasen.", output)
+        self.assertEqual([row["gammel_id"] for row in self.equipment()], ["1001"])
+        self.assertEqual(list(Equipment.objects.values_list("legacy_id", flat=True)), [1001])
+        reasons = self.reasons()
+        self.assertEqual(set(reasons), {"3", "4", "5", "6"})
+        self.assertIn("kategori:", reasons["4"])
+        self.assertEqual(reasons["5"], "ugyldig ID '0'")
+        self.assertEqual(reasons["6"], "1 verdi(er) for mye")
+
+    def test_a_run_before_the_users_exist_keeps_the_files_true_to_the_database(self):
+        self.run_import(["1001,Laptop,Oslo,Anna,Active", "1002,Laptop,Oslo,Erik,Active"])
+        make_user("anna", first_name="Anna")
+        output = self.run_import(["1001,Laptop,Oslo,Anna,Active", "1002,Laptop,Oslo,Erik,Active"])
+        self.assertIn("Importen er allerede lastet inn", output)
+        self.assertEqual([row["gammel_id"] for row in self.equipment()], ["1002"])
+        self.assertEqual(list(Equipment.objects.values_list("legacy_id", flat=True)), [1002])
+        self.assertEqual(self.reasons(), {"2": "ansvarlig 'Anna' gir 0 treff"})

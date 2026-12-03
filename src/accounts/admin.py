@@ -1,11 +1,14 @@
 """Admin for users, departments and locations: IT creates, changes and deactivates; nobody deletes (ADR 0003, 0015). Roles are defined in code, so the admin has no page for them (ADR 0005)."""
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
+from django.contrib.auth.forms import UserChangeForm
 from django.contrib.auth.models import Group
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 
 from accounts.models import Department, Location, User
-from accounts.roles import ADMIN_ROLES, EMPLOYEE, in_own_department, is_department_scoped
+from accounts.roles import (
+    ADMIN_ROLES, DEPARTMENT_MANAGER, EMPLOYEE, IT, MANAGEMENT, in_own_department, is_department_scoped,
+)
 
 admin.site.unregister(Group)
 
@@ -46,8 +49,19 @@ class RoleFilter(admin.RelatedFieldListFilter):
         self.title = "rolle"
 
 
+class NexusUserChangeForm(UserChangeForm):
+    def clean_groups(self):
+        """Refuse Avdelingsleder together with Ledelse unless IT is also given: without IT, the manager's write access would reach the whole organisation, or Ledelse's read access would stop at the department (ADR 0033)."""
+        groups = self.cleaned_data["groups"]
+        names = {group.name for group in groups}
+        if {DEPARTMENT_MANAGER, MANAGEMENT} <= names and IT not in names:
+            raise ValidationError("En bruker kan ikke ha både rollen Avdelingsleder og rollen Ledelse uten også rollen IT.")
+        return groups
+
+
 @admin.register(User)
 class UserAdmin(NoDeleteAdmin, DjangoUserAdmin):
+    form = NexusUserChangeForm
     list_display = ["username", "first_name", "last_name", "department", "location", "is_active"]
     list_filter = [ActiveFilter, "department", "location", ("groups", RoleFilter)]
     fieldsets = [

@@ -86,6 +86,15 @@ class ReporterStatusTests(ReportTestCase):
         response = self.client.post(self.url, {"reopen": "1"}, follow=True)
         self.assertContains(response, "<dd>Under behandling</dd>", html=True)
 
+    def test_a_resolved_ticket_takes_no_comment_until_it_is_reopened(self):
+        self.set_status(Ticket.RESOLVED, "Byttet kabel")
+        response = self.client.get(self.url)
+        self.assertNotContains(response, "Send kommentar")
+        self.assertContains(response, "Gjenåpne den for å skrive en kommentar.")
+        self.client.post(self.url, {"text": "Det virker ikke likevel"})
+        self.assertFalse(self.ticket.comments.exists())
+        self.assertEqual(self.client.get(self.url).context["ticket"].status, Ticket.RESOLVED)
+
     def test_the_reporter_cannot_change_the_status_in_other_ways(self):
         for status in [Ticket.NEW, Ticket.IN_PROGRESS, Ticket.WAITING]:
             with self.subTest(status=status):
@@ -108,12 +117,13 @@ class ReporterStatusTests(ReportTestCase):
 
 
 class OverviewTests(ReportTestCase):
-    def test_overview_shows_the_report_button_my_open_tickets_and_my_equipment(self):
+    def test_overview_shows_the_report_button_all_my_tickets_and_my_equipment(self):
         open_url = self.client.post(NEW_URL, {"description": "Skjermen er svart"}).url
         self.client.post(NEW_URL, {"description": "Løst problem"})
         resolved = Ticket.objects.get(description="Løst problem")
         resolved.status, resolved.resolution = Ticket.RESOLVED, "Byttet kabel"
         resolved.save()
+        resolved_url = f"/tickets/{resolved.pk}/"
         ola = make_user("ola")
         Ticket.objects.create(reporter=ola, description="Olas problem")
         laptop = Category.objects.create(name="Laptop")
@@ -126,7 +136,8 @@ class OverviewTests(ReportTestCase):
         self.assertContains(response, f'<a href="{NEW_URL}">Meld inn et problem</a>', html=True)
         self.assertContains(response, "Skjermen er svart")
         self.assertContains(response, f'href="{open_url}"')
-        self.assertNotContains(response, "Løst problem")
+        self.assertContains(response, f'href="{resolved_url}"')
+        self.assertContains(response, "Løst problem</a> – Løst")
         self.assertNotContains(response, "Olas problem")
         self.assertContains(response, "MIN-1")
         self.assertNotContains(response, "OLA-1")

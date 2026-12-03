@@ -31,6 +31,14 @@ python manage.py runserver
 
 Åpne deretter <http://127.0.0.1:8000/>.
 
+Testene kjøres fra `src` med det samme miljøet:
+
+```bash
+DJANGO_DEBUG=1 python manage.py test
+```
+
+Uten `DJANGO_DEBUG=1` eller en ekte `DJANGO_SECRET_KEY` stopper Django med `ImproperlyConfigured`. Det er meningen: innstillingene feiler lukket.
+
 Demodataene har én bruker per rolle. Alle har passordet `nexus-demo`, som bare er et utviklingspassord.
 
 | Brukernavn | Navn | Rolle | Avdeling |

@@ -10,9 +10,9 @@ from support.models import Ticket
 
 
 def overview(request):
-    """Render the overview: the report button, own open tickets and own equipment for everyone, the admin link for the roles that may enter it, organisation figures for IT and Ledelse, and the department's counts for Avdelingsleder (ADR 0019)."""
+    """Render the overview: the report button, all own tickets with their status and own equipment for everyone, the admin link for the roles that may enter it, organisation figures for IT and Ledelse, and the department's counts for Avdelingsleder (ADR 0019)."""
     context = {
-        "open_tickets": request.user.tickets.exclude(status=Ticket.RESOLVED),
+        "my_tickets": request.user.tickets.all(),
         "my_equipment": request.user.equipment.select_related("category"),
         "admin_access": has_admin_access(request.user),
     }

@@ -14,15 +14,16 @@
       <button type="submit">Logg ut</button>
     </form>
     <p><a href="{% url 'report' %}">Meld inn et problem</a></p>
-    <h2>Mine åpne henvendelser</h2>
-    {% if open_tickets %}
+    <p><a href="{% url 'password_change' %}">Bytt passord</a></p>
+    <h2>Mine henvendelser</h2>
+    {% if my_tickets %}
     <ul>
-      {% for ticket in open_tickets %}
+      {% for ticket in my_tickets %}
       <li><a href="{% url 'ticket' ticket.pk %}">{{ ticket.description|truncatechars:80 }}</a> – {{ ticket.get_status_display }}, meldt {{ ticket.created|date:"j. F Y" }}</li>
       {% endfor %}
     </ul>
     {% else %}
-    <p>Du har ingen åpne henvendelser.</p>
+    <p>Du har ingen henvendelser.</p>
     {% endif %}
     <h2>Mitt utstyr</h2>
     {% if my_equipment %}

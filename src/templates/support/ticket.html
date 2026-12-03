@@ -36,11 +36,15 @@
     {% empty %}
     <p>Ingen kommentarer ennå.</p>
     {% endfor %}
+    {% if form is not None %}
     <form method="post">
       {% csrf_token %}
       {{ form.as_p }}
       <button type="submit">Send kommentar</button>
     </form>
+    {% else %}
+    <p>Henvendelsen er løst. Gjenåpne den for å skrive en kommentar.</p>
+    {% endif %}
     <p><a href="{% url 'overview' %}">Tilbake til oversikten</a></p>
   </main>
 </body>

@@ -3,9 +3,9 @@
 | Mappe | Innhold |
 |---|---|
 | `raw/` | Eksporten fra oppgave C, nøyaktig slik den ble mottatt. Filene her endres aldri. |
-| `clean/` | Resultatet av importen: `equipment.csv` og `rejected-rows.csv`. Lages på nytt hver gang. |
+| `clean/` | Resultatet av importen: `equipment.csv` og `rejected-rows.csv`. Skrives sammen med innlastingen i databasen, og bare da. |
 
-Bygg `clean/` på nytt fra `raw/` mot demodataene, slik filene i repoet er laget. Kommandoen laster også utstyret inn i databasen, men bare første gang:
+Bygg `clean/` på nytt fra `raw/` mot demodataene, slik filene i repoet er laget. Kommandoen laster utstyret inn i databasen og skriver filene, men bare første gang. Kjøres den på nytt, endres verken databasen eller filene. For å bygge filene på nytt, slett `src/db.sqlite3` først, så kommandoene under starter med en tom database:
 
 ```bash
 cd src

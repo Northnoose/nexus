@@ -77,6 +77,12 @@ class RoleAssignmentTests(TestCase):
         self.client.force_login(make_user("leder", "Ledelse"))
         self.assertContains(self.client.get(self.url), "Ansatt")
 
+    def test_avdelingsleder_and_ledelse_are_combined_only_with_it(self):
+        roles = Group.objects.filter(name__in=["Avdelingsleder", "Ledelse"])
+        response = self.client.post(self.url, change_form(self.ola, groups=[g.pk for g in roles]))
+        self.assertContains(response, "En bruker kan ikke ha både rollen Avdelingsleder og rollen Ledelse uten også rollen IT.")
+        self.assertEqual(set(self.ola.groups.values_list("name", flat=True)), {"Ansatt"})
+
     def test_the_admin_calls_them_roles_not_groups(self):
         for viewer in [self.it, make_user("leder", "Ledelse")]:
             with self.subTest(viewer=viewer.username):

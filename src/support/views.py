@@ -40,13 +40,13 @@ def report(request):
 
 
 def ticket(request, pk):
-    """Show a ticket and its comments to its reporter, who may comment or reopen it; everyone else gets 404, so its existence is not revealed."""
+    """Show a ticket and its comments to its reporter, who may comment on an open ticket or reopen a resolved one; everyone else gets 404, so its existence is not revealed."""
     ticket = get_object_or_404(Ticket, pk=pk, reporter=request.user)
     if "reopen" in request.POST:
         ticket.reopen()
         return redirect("ticket", pk=pk)
-    form = CommentForm(request.POST or None)
-    if form.is_valid():
+    form = None if ticket.status == Ticket.RESOLVED else CommentForm(request.POST or None)
+    if form is not None and form.is_valid():
         form.instance.ticket, form.instance.author = ticket, request.user
         form.save()
         ticket.commented_by(request.user)

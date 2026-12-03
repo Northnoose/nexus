@@ -7,6 +7,7 @@ from django.test import TestCase
 
 from accounts.models import Department, Location
 from accounts.tests import make_user
+from audit.models import AuditEntry
 from inventory.models import Category, Equipment
 from support.models import Ticket
 
@@ -31,6 +32,30 @@ class OverviewTests(TestCase):
         User.objects.create_user(username="kari", password="hemmelig-123")
         response = self.client.post("/login/", {"username": "kari", "password": "hemmelig-123"})
         self.assertRedirects(response, "/")
+
+
+class PasswordChangeTests(TestCase):
+    def setUp(self):
+        self.kari = User.objects.create_user(username="kari", password="startpassord-123")
+        self.client.force_login(self.kari)
+
+    def change(self, new_password):
+        return self.client.post("/password/", {
+            "old_password": "startpassord-123", "new_password1": new_password, "new_password2": new_password,
+        })
+
+    def test_an_employee_changes_their_own_password_from_the_overview(self):
+        self.assertContains(self.client.get("/"), '<a href="/password/">Bytt passord</a>', html=True)
+        self.assertRedirects(self.change("blå-elefant-tårn"), "/password/done/")
+        self.kari.refresh_from_db()
+        self.assertTrue(self.kari.check_password("blå-elefant-tårn"))
+
+    def test_weak_passwords_are_refused(self):
+        for weak in ["1", "password", "12345678901", "kari"]:
+            with self.subTest(weak=weak):
+                self.assertEqual(self.change(weak).status_code, 200)
+                self.kari.refresh_from_db()
+                self.assertTrue(self.kari.check_password("startpassord-123"))
 
 
 class OrganisationOverviewTests(TestCase):
@@ -170,6 +195,13 @@ class DemoFixtureTests(TestCase):
                 self.assertTrue(self.client.login(username=user.username, password=DEMO_PASSWORD))
                 self.assertEqual(self.client.get("/admin/", follow=True).status_code, admin_status)
                 self.client.logout()
+
+    def test_logging_in_as_a_demo_user_changes_nothing_in_the_log(self):
+        for user in User.objects.all():
+            with self.subTest(username=user.username):
+                self.assertTrue(self.client.login(username=user.username, password=DEMO_PASSWORD))
+                self.client.logout()
+        self.assertFalse(AuditEntry.objects.filter(action=AuditEntry.CHANGED).exists())
 
     def test_every_user_in_the_readme_table_logs_in_with_the_listed_name_role_and_department(self):
         readme = (settings.REPO_DIR / "README.md").read_text(encoding="utf-8")

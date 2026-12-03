@@ -1,4 +1,6 @@
 """Signal handlers that write the change log: per-field changes, role changes, logins and failed logins (ADR 0012)."""
+from django.contrib.auth import get_user_model
+
 from audit.actor import current_actor
 from audit.models import AuditEntry
 
@@ -88,9 +90,12 @@ def log_login(sender, request, user, **kwargs):
 
 
 def log_login_failed(sender, credentials, request=None, **kwargs):
-    """Log a failed login with the username tried; the password is never stored."""
+    """Log a failed login with the username tried when that user exists, else as an unknown username, so a password typed into the username field is never stored."""
+    User = get_user_model()
+    username = credentials.get(User.USERNAME_FIELD, "")
+    known = User.objects.filter(**{User.USERNAME_FIELD: username}).exists()
     write_entry(
         AuditEntry.LOGIN_FAILED,
         object_type="bruker",
-        object_repr=credentials.get("username", ""),
+        object_repr=username if known else "(ukjent brukernavn)",
     )
